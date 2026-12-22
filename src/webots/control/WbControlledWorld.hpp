@@ -15,6 +15,7 @@
 #ifndef WB_CONTROLLED_WORLD_HPP
 #define WB_CONTROLLED_WORLD_HPP
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include "WbSimulationWorld.hpp"  // TODO: should we rename WbSimulationWorld to WbSimulatedWorld ?
 
@@ -70,6 +71,7 @@ private:
   QList<WbController *> mDisconnectedExternControllers;  // extern controllers started but unconnected
   QList<double> mRequests;
   bool mNeedToYield;
+  QElapsedTimer mWaitTimer;  // valid while waiting for a controller in fast mode
   bool mFirstStep;
 
   // wait for controller synchronization in step mode

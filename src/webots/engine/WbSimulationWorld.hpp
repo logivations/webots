@@ -52,6 +52,9 @@ public:
 
   void pauseStepTimer();
   void restartStepTimer();
+  // fast mode: slow down the step timer while there is nothing to do but to wait for a controller
+  void beginIdleWait();
+  void endIdleWait();
 
   virtual void step();
 
