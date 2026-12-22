@@ -30,11 +30,11 @@ namespace wren {
       "viewportSize",      "colorPerVertex",   "pointSize",        "channelCount",     "gtaoTexture"};
 
     const std::vector<const char *> gUniformBufferNames = {"PhongMaterial",    "PbrMaterial", "Lights", "LightRenderable",
-                                                           "CameraTransforms", "Fog",         "Overlay"};
+                                                           "CameraTransforms", "Fog",         "Overlay", "ShadowMap"};
 
     const std::vector<int> gUniformBufferSizes = {sizeof(PhongMaterial),   sizeof(PbrMaterial),      sizeof(Lights),
                                                   sizeof(LightRenderable), sizeof(CameraTransforms), sizeof(Fog),
-                                                  sizeof(Overlay)};
+                                                  sizeof(Overlay),         sizeof(ShadowMap)};
 
   }  // namespace GlslLayout
 }  // namespace wren

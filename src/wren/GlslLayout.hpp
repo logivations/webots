@@ -124,6 +124,16 @@ namespace wren {
       glm::mat4 mInfiniteProjection;
     };
 
+    // Shadow map of a directional light, see ShadowMap.hpp. The axes are in view space.
+    struct ShadowMap {
+      glm::mat4 mViewToTexture;
+      glm::vec4 mRight;             // w: 1 / covered width in meters
+      glm::vec4 mUp;                // w: 1 / covered height in meters
+      glm::vec4 mDirection;         // w: 1 / covered depth in meters
+      glm::vec4 mParameters;        // x: softness, y: max. filter radius in meters, z: texel size in meters
+      glm::ivec4 mLightAndLayers;   // x: index of the directional light (-1: no shadow map), y: number of layers in use
+    };
+
     // Vertex attribute locations in vertex shader
     extern const unsigned int gLocationCoords;
     extern const unsigned int gLocationNormals;

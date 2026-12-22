@@ -253,6 +253,8 @@ namespace wren {
 
       glstate::setDefaultState();
       mCurrentViewport->updateUniforms();
+      if (!Renderable::useMaterial())
+        updateShadowMap();  // binds its own framebuffer
       mCurrentViewport->bind();
       mCurrentViewport->clear();
 
@@ -299,6 +301,11 @@ namespace wren {
   void Scene::enqueueRenderable(Renderable *renderable) {
     mRenderQueues[renderable->drawingOrder()].push_back(renderable);
 
+    if (mIsShadowMapPossible && renderable->isCastShadowsRequested() && !renderable->isTranslucent() && !renderable->isInViewSpace() &&
+        renderable->drawingOrder() == WR_RENDERABLE_DRAWING_ORDER_MAIN &&
+        renderable->drawingMode() == WR_RENDERABLE_DRAWING_MODE_TRIANGLES)
+      mShadowMapQueue.push_back(renderable);
+
     if (!renderable->isTranslucent() && renderable->castShadows() && renderable->shadowVolumeCaster() &&
         renderable->drawingOrder() == WR_RENDERABLE_DRAWING_ORDER_MAIN &&
         renderable->drawingMode() == WR_RENDERABLE_DRAWING_MODE_TRIANGLES)
@@ -314,6 +321,8 @@ namespace wren {
     mRoot(NULL),
     mMainViewport(NULL),
     mCurrentViewport(NULL),
+    mIsShadowMapPossible(false),
+    mIsShadowMapActive(false),
     mRenderQueues(WR_RENDERABLE_DRAWING_ORDER_COUNT),
     mSkybox(NULL),
     mHdrClearQuad(NULL),
@@ -355,6 +364,10 @@ namespace wren {
       renderQueue.clear();
 
     mShadowVolumeQueue.clear();
+    mShadowMapQueue.clear();
+    mIsShadowMapPossible = ShadowMap::isEnabled() && !Renderable::useMaterial() && config::areShadowsEnabled() &&
+                           LightNode::activeLightsCastingShadows() == 1 &&
+                           LightNode::activeLightsCastingShadows(LightNode::TYPE_DIRECTIONAL) == 1;
 
     mRoot->updateFromParent();
 
@@ -440,7 +453,8 @@ namespace wren {
     sortRenderQueueByDistance(renderQueue->begin(), firstOpaqueRenderable);
 
     DEBUG("Rendering opaque renderables");
-    if (config::areShadowsEnabled() && mCurrentViewport->areShadowsEnabled() && LightNode::activeLightsCastingShadows() > 0) {
+    if (!mIsShadowMapActive && config::areShadowsEnabled() && mCurrentViewport->areShadowsEnabled() &&
+        LightNode::activeLightsCastingShadows() > 0) {
       DEBUG("Rendering ambient and emissive illumination");
 
       RenderQueueIterator firstWithoutStencilProgram = partitionByStencilProgram(firstOpaqueRenderable, firstCulledRenderable);
@@ -543,6 +557,27 @@ namespace wren {
     }
     mCurrentViewport->applyAntiAliasing();
     mCurrentViewport->drawOverlays();
+  }
+
+  // The shadow map replaces the shadow volumes if a single directional light casts shadows
+  void Scene::updateShadowMap() {
+    mIsShadowMapActive = false;
+    if (mIsShadowMapPossible && mCurrentViewport->areShadowsEnabled()) {
+      int index = 0;  // in the Lights uniform buffer, which skips the invisible lights
+      for (const DirectionalLight *light : mDirectionalLightsActive) {
+        if (light->parent() && !light->parent()->isVisible())
+          continue;
+        if (light->castShadows()) {
+          mIsShadowMapActive = index < gMaxActiveDirectionalLights && mShadowMap.update(light, mShadowMapQueue);
+          break;
+        }
+        ++index;
+      }
+      if (mIsShadowMapActive)
+        mShadowMap.enable(index, mCurrentViewport->camera()->view());
+    }
+    if (!mIsShadowMapActive)
+      mShadowMap.disable();
   }
 
   void Scene::updateFogUniformBuffer() {

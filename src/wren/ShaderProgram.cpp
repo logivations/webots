@@ -17,6 +17,7 @@
 #include "ContainerUtils.hpp"
 #include "Debug.hpp"
 #include "GlState.hpp"
+#include "ShadowMap.hpp"
 #include "Texture.hpp"
 
 #include <wren/shader_program.h>
@@ -218,6 +219,14 @@ namespace wren {
 
       glUniformBlockBinding(mGlName, uniformBlockIndex, ub);
     }
+
+    // the shadow map stays bound to its own texture units
+    const int shadowMapLocation = glGetUniformLocation(mGlName, "shadowMap");
+    if (shadowMapLocation >= 0)
+      glUniform1i(shadowMapLocation, ShadowMap::cCompareTextureUnit);
+    const int shadowDepthLocation = glGetUniformLocation(mGlName, "shadowDepth");
+    if (shadowDepthLocation >= 0)
+      glUniform1i(shadowDepthLocation, ShadowMap::cDepthTextureUnit);
 
     for (auto &el : mCustomUniforms) {
       int location = glGetUniformLocation(mGlName, el.second->name().c_str());

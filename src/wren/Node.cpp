@@ -30,6 +30,8 @@ namespace wren {
     delete node;
   }
 
+  unsigned long Node::cShadowCasterChangeCount = 0;
+
   const primitive::Aabb &Node::aabb() {
     if (mIsAabbDirty) {
       recomputeAabb();
