@@ -275,6 +275,17 @@ void WbSimulationWorld::restartStepTimer() {
     mTimer->start();
 }
 
+void WbSimulationWorld::beginIdleWait() {
+  // not stopped: a controller can also go away without sending a request
+  if (mTimer->isActive() && mTimer->interval() == 0)
+    mTimer->start(10);
+}
+
+void WbSimulationWorld::endIdleWait() {
+  if (mTimer->isActive() && mTimer->interval() != 0 && WbSimulationState::instance()->isFast())
+    mTimer->start(0);
+}
+
 void WbSimulationWorld::modeChanged() {
   WbPerformanceLog *log = WbPerformanceLog::instance();
   const double timeStep = basicTimeStep();

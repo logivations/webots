@@ -174,6 +174,7 @@ void WbControlledWorld::checkIfReadRequestCompleted() {
   if (mControllers.isEmpty())
     return;
   if (!needToWait()) {
+    endIdleWait();
     WbSimulationState *state = WbSimulationState::instance();
     emit state->controllerReadRequestsCompleted();
     if (state->isPaused() || state->isStep()) {
@@ -222,6 +223,15 @@ void WbControlledWorld::step() {
   bool waitForExternControllerStart = false;
   bool waitForController = needToWait(&waitForExternControllerStart);
   if (mNeedToYield) {
+    // In fast mode the step timer fires all the time. Most controllers answer within this time: polling for them is faster
+    // than being woken up. After that, sleep until the last request arrived (see checkIfReadRequestCompleted).
+    const qint64 maxPollingTime = 200000;  // ns
+    if (!waitForController || waitForExternControllerStart || !simulationState->isFast())
+      mWaitTimer.invalidate();
+    else if (!mWaitTimer.isValid())
+      mWaitTimer.start();
+    else if (mWaitTimer.nsecsElapsed() > maxPollingTime)
+      beginIdleWait();
     QThread::yieldCurrentThread();
     mNeedToYield = false;
   }
@@ -236,6 +246,8 @@ void WbControlledWorld::step() {
       retryStepLater();
     return;
   }
+  mWaitTimer.invalidate();
+  endIdleWait();
 
   if (mFirstStep)
     justStartedControllers = mControllers;
