@@ -49,11 +49,14 @@ namespace wren {
       return;
 
     mMesh = mesh;
+    ++cShadowCasterChangeCount;
     setBoundingVolumeDirty();
-    setCastShadows(mCastShadows);
+    setCastShadows(mIsCastShadowsRequested);
   }
 
   void Renderable::setCastShadows(bool castShadows) {
+    mIsCastShadowsRequested = castShadows;
+    ++cShadowCasterChangeCount;
     if (mMesh && !mMesh->supportShadows())
       castShadows = false;
 
@@ -186,6 +189,9 @@ namespace wren {
   void Renderable::setMatrixDirty() const {
     Node::setMatrixDirty();
 
+    if (mIsCastShadowsRequested)
+      ++cShadowCasterChangeCount;
+
     if (mShadowVolumeCaster)
       mShadowVolumeCaster->notifyRenderableDirty();
   }
@@ -200,6 +206,7 @@ namespace wren {
     mDrawingOrder(WR_RENDERABLE_DRAWING_ORDER_MAIN),
     mVisibilityFlags(0xFFFFFFFF),
     mCastShadows(true),
+    mIsCastShadowsRequested(true),
     mReceiveShadows(true),
     mSceneCulling(true),
     mInViewSpace(false),

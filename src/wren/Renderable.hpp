@@ -69,6 +69,8 @@ namespace wren {
     Mesh *mesh() const { return mMesh; }
     int visibilityFlags() const { return mVisibilityFlags; }
     bool castShadows() const { return mCastShadows; }
+    // also true for the meshes without shadow volume, a shadow map draws them all
+    bool isCastShadowsRequested() const { return mIsCastShadowsRequested; }
     bool receiveShadows() const { return mReceiveShadows; }
     bool sceneCulling() const { return mSceneCulling; }
     ShadowVolumeCaster *shadowVolumeCaster() { return mShadowVolumeCaster; }
@@ -117,6 +119,7 @@ namespace wren {
     WrRenderableDrawingOrder mDrawingOrder;
     int mVisibilityFlags;
     bool mCastShadows;
+    bool mIsCastShadowsRequested;
     bool mReceiveShadows;
     bool mSceneCulling;
     bool mInViewSpace;

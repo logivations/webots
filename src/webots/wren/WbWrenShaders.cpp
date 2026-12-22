@@ -837,6 +837,7 @@ WrShaderProgram *WbWrenShaders::pbrShader() {
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PBR], WR_GLSL_LAYOUT_UNIFORM_BUFFER_LIGHTS);
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PBR], WR_GLSL_LAYOUT_UNIFORM_BUFFER_CAMERA_TRANSFORMS);
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PBR], WR_GLSL_LAYOUT_UNIFORM_BUFFER_FOG);
+    wr_shader_program_use_uniform_buffer(gShaders[SHADER_PBR], WR_GLSL_LAYOUT_UNIFORM_BUFFER_SHADOW_MAP);
 
     const bool defaultBoolValue = false;
     wr_shader_program_create_custom_uniform(gShaders[SHADER_PBR], "reverseNormals", WR_SHADER_PROGRAM_UNIFORM_TYPE_BOOL,
@@ -951,6 +952,7 @@ WrShaderProgram *WbWrenShaders::phongShader() {
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PHONG], WR_GLSL_LAYOUT_UNIFORM_BUFFER_LIGHTS);
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PHONG], WR_GLSL_LAYOUT_UNIFORM_BUFFER_CAMERA_TRANSFORMS);
     wr_shader_program_use_uniform_buffer(gShaders[SHADER_PHONG], WR_GLSL_LAYOUT_UNIFORM_BUFFER_FOG);
+    wr_shader_program_use_uniform_buffer(gShaders[SHADER_PHONG], WR_GLSL_LAYOUT_UNIFORM_BUFFER_SHADOW_MAP);
 
     const bool defaultBoolValue = false;
     wr_shader_program_create_custom_uniform(gShaders[SHADER_PHONG], "reverseNormals", WR_SHADER_PROGRAM_UNIFORM_TYPE_BOOL,

@@ -33,12 +33,15 @@ namespace wren {
     // Internal, use Transform::attachChild or Transform::detachChild instead
     virtual void setParent(Transform *parent) {
       mParent = parent;
+      ++cShadowCasterChangeCount;
       mIsAabbDirty = mIsBoundingSphereDirty = true;
     }
 
     void setVisible(bool isVisible) {
       if (!mIsVisible && isVisible)
         setMatrixDirty();
+      if (mIsVisible != isVisible)
+        ++cShadowCasterChangeCount;
 
       mIsVisible = isVisible;
     }
@@ -53,7 +56,13 @@ namespace wren {
     virtual void setMatrixDirty() const { setBoundingVolumeDirty(); }
     virtual void setBoundingVolumeDirty() const;
 
+    // Changes with everything that may alter which objects cast shadows and where: the shadow map compares it to skip the
+    // comparison of all the shadow casters
+    static unsigned long shadowCasterChangeCount() { return cShadowCasterChangeCount; }
+
   protected:
+    static unsigned long cShadowCasterChangeCount;
+
     Node();
     explicit Node(Node *source);
     virtual ~Node() {}

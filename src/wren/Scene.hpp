@@ -16,6 +16,7 @@
 #define SCENE_HPP
 
 #include "GlslLayout.hpp"
+#include "ShadowMap.hpp"
 #include "Primitive.hpp"
 
 #include <vector>
@@ -106,6 +107,7 @@ namespace wren {
     void prepareRender();
     void renderToViewport(bool culling);
     void updateFogUniformBuffer();
+    void updateShadowMap();
 
     RenderQueueIterator partitionByVisibility(RenderQueueIterator first, RenderQueueIterator last);
     RenderQueueIterator partitionByViewability(RenderQueueIterator first, RenderQueueIterator last);
@@ -151,6 +153,10 @@ namespace wren {
 
     std::vector<void (*)()> mListeners;
     std::vector<ShadowVolumeCaster *> mShadowVolumeQueue;
+    std::vector<Renderable *> mShadowMapQueue;
+    ShadowMap mShadowMap;
+    bool mIsShadowMapPossible;  // a single directional light casts shadows
+    bool mIsShadowMapActive;    // for the current viewport
     std::vector<RenderQueue> mRenderQueues;
     Renderable *mSkybox;
     Renderable *mHdrClearQuad;

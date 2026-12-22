@@ -84,6 +84,84 @@ layout(std140) uniform Fog {
 }
 fog;
 
+// Shadow map of a directional light (ShadowMap.hpp), the axes are in view space
+layout(std140) uniform ShadowMap {
+  mat4 viewToTexture;
+  vec4 right;            // w: 1 / covered width in meters
+  vec4 up;               // w: 1 / covered height in meters
+  vec4 direction;        // w: 1 / covered depth in meters
+  vec4 parameters;       // x: softness, y: max. filter radius in meters, z: texel size in meters
+  ivec4 lightAndLayers;  // x: index of the directional light (-1: no shadow map), y: number of layers in use
+}
+shadow;
+
+// The two layers of one texture: casters at rest and moving casters
+uniform sampler2DArrayShadow shadowMap;
+uniform sampler2DArray shadowDepth;
+
+const int shadowSearchCount = 16;
+const int shadowFilterCount = 32;
+
+// Evenly spread points in the unit circle (Vogel spiral)
+vec2 shadowDiskPoint(int i, int count, float rotation) {
+  float angle = float(i) * 2.39996323 + rotation;
+  return sqrt((float(i) + 0.5) / float(count)) * vec2(cos(angle), sin(angle));
+}
+
+// Part of the light reaching the fragment: percentage-closer soft shadows, n is the normal of the surface in view space
+float shadowVisibility(vec3 position, vec3 n) {
+  float nd = -dot(n, shadow.direction.xyz);
+  if (nd <= 0.0)
+    return 1.0;  // faces away from the light, not lit anyway
+
+  // leave the surface by a bit more than a texel to avoid that it shadows itself
+  vec3 p = position + n * (1.5 * shadow.parameters.z);
+  vec3 center = (shadow.viewToTexture * vec4(p, 1.0)).xyz;
+  if (any(lessThan(center.xy, vec2(0.0))) || any(greaterThan(center.xy, vec2(1.0))) || center.z <= 0.0)
+    return 1.0;
+
+  vec2 toTexture = vec2(shadow.right.w, shadow.up.w);
+  float toDepth = shadow.direction.w;
+  // depth of the surface at a distance from the center, so that a wide filter does not hit the surface itself
+  vec2 slope = clamp(vec2(dot(n, shadow.right.xyz), dot(n, shadow.up.xyz)) / nd, -4.0, 4.0) * toDepth;
+
+  // interleaved gradient noise: trades the bands of a small sample count for a fine grain
+  float rotation = 6.2831853 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+  int layers = shadow.lightAndLayers.y;
+
+  // mean distance of the casters around the line to the light
+  float searchRadius = min(shadow.parameters.y, shadow.parameters.x * center.z / toDepth);
+  float distanceSum = 0.0;
+  float casterCount = 0.0;
+  for (int i = 0; i < shadowSearchCount; ++i) {
+    vec2 offset = searchRadius * shadowDiskPoint(i, shadowSearchCount, rotation);
+    vec2 uv = center.xy + offset * toTexture;
+    float depth = min(center.z + dot(offset, slope), 1.0);
+    float casterDepth = textureLod(shadowDepth, vec3(uv, 0.0), 0.0).r;
+    if (layers > 1)
+      casterDepth = min(casterDepth, textureLod(shadowDepth, vec3(uv, 1.0), 0.0).r);
+    if (casterDepth < depth) {
+      distanceSum += depth - casterDepth;
+      casterCount += 1.0;
+    }
+  }
+  if (casterCount == 0.0)
+    return 1.0;
+
+  float radius = clamp(shadow.parameters.x * distanceSum / (casterCount * toDepth), shadow.parameters.z, searchRadius);
+  float visibility = 0.0;
+  for (int i = 0; i < shadowFilterCount; ++i) {
+    vec2 offset = radius * shadowDiskPoint(i, shadowFilterCount, rotation);
+    vec2 uv = center.xy + offset * toTexture;
+    float depth = min(center.z + dot(offset, slope), 1.0);
+    float lit = texture(shadowMap, vec4(uv, 0.0, depth));
+    if (layers > 1)
+      lit = min(lit, texture(shadowMap, vec4(uv, 1.0, depth)));
+    visibility += lit;
+  }
+  return visibility / float(shadowFilterCount);
+}
+
 const float M_PI = 3.141592653589793;
 const float minRoughness = 0.04;
 
@@ -213,6 +291,8 @@ void main() {
   vec3 viewFragmentNormal = normalize(reverseNormals ? -fragmentNormal : fragmentNormal);
   fragNormal = vec4(normalize(viewFragmentNormal), 1.0) * 0.5 + 0.5;
 
+  vec3 surfaceNormal = viewFragmentNormal;
+
   // sample from normal map if one exists
   if (material.normalBrdfEmissiveBackgroundFlags.x > 0.0)
     viewFragmentNormal = perturbNormal(viewFragmentNormal, normalize(-fragmentPosition));
@@ -300,8 +380,9 @@ void main() {
     l = -vec3(light.direction);
     h = normalize(l + v);
 
-    color += PBRpass(l, viewFragmentNormal, v, h, light.colorAndIntensity, perceptualRoughness, metalness,
-                     specularEnvironmentR0, specularEnvironmentR90, alphaRoughness, diffuseColor, specularColor);
+    float visibility = i == shadow.lightAndLayers.x ? shadowVisibility(fragmentPosition, surfaceNormal) : 1.0;
+    color += visibility * PBRpass(l, viewFragmentNormal, v, h, light.colorAndIntensity, perceptualRoughness, metalness,
+                                  specularEnvironmentR0, specularEnvironmentR90, alphaRoughness, diffuseColor, specularColor);
   }
 
   // Apply active point lights
