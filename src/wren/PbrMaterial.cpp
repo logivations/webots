@@ -196,6 +196,15 @@ namespace wren {
     updateMaterial(material);
   }
 
+  const void *PbrMaterial::parameters() const {
+    return mCacheData;
+  }
+
+  const float *PbrMaterial::parameterValues(size_t &count) const {
+    count = sizeof(mCacheData->mMaterial) / sizeof(float);
+    return reinterpret_cast<const float *>(&mCacheData->mMaterial);
+  }
+
   void PbrMaterial::bind(bool bindProgram) const {
     if (bindProgram)
       Material::useProgram();
@@ -247,7 +256,12 @@ namespace wren {
       mCacheData = &PbrMaterial::cCache.at(mCacheKey);
     }
 
+    const bool wasTranslucent = mIsTranslucent;
     updateTranslucency();
+    if (mIsTranslucent == wasTranslucent)
+      notifyParametersChanged();
+    else
+      Node::notifySceneChange();
   }
 
   void PbrMaterial::updateTranslucency() {

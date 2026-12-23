@@ -75,7 +75,44 @@ layout(std140) uniform PbrMaterial {
   vec4 penFlags;
   vec4 cubeTextureFlags;
 }
-material;
+uniformMaterial;
+
+struct Material {
+  vec4 baseColorAndTransparency;
+  vec4 roughnessMetalnessNormalMapFactorOcclusion;
+  vec4 backgroundColorAndIblStrength;
+  vec4 emissiveColorAndIntensity;
+  vec4 baseColorRoughnessMetalnessOcclusionMapFlags;
+  vec4 normalBrdfEmissiveBackgroundFlags;
+  vec4 penFlags;
+  vec4 cubeTextureFlags;
+}
+material;  // set at the beginning of main
+
+#ifndef GL_ES
+// Material buffer of the RenderList, used instead of the uniforms if the index is not 0xFFFFFFFF
+uniform samplerBuffer materials;
+flat in uint materialIndex;  // the highest bit reverses the normals
+#endif
+
+// Returns whether the normals are reversed
+bool loadMaterial() {
+#ifndef GL_ES
+  if (materialIndex != 0xFFFFFFFFu) {
+    int i = 12 * int(materialIndex & 0x7FFFFFFFu);
+    material = Material(texelFetch(materials, i), texelFetch(materials, i + 1), texelFetch(materials, i + 2),
+                        texelFetch(materials, i + 3), texelFetch(materials, i + 4), texelFetch(materials, i + 5),
+                        texelFetch(materials, i + 6), texelFetch(materials, i + 7));
+    return (materialIndex & 0x80000000u) != 0u;
+  }
+#endif
+  material = Material(uniformMaterial.baseColorAndTransparency, uniformMaterial.roughnessMetalnessNormalMapFactorOcclusion,
+                      uniformMaterial.backgroundColorAndIblStrength, uniformMaterial.emissiveColorAndIntensity,
+                      uniformMaterial.baseColorRoughnessMetalnessOcclusionMapFlags,
+                      uniformMaterial.normalBrdfEmissiveBackgroundFlags, uniformMaterial.penFlags,
+                      uniformMaterial.cubeTextureFlags);
+  return reverseNormals;
+}
 
 layout(std140) uniform Fog {
   vec2 mode;    // x: fogType, y: depthType
@@ -288,7 +325,7 @@ vec3 PBRpass(vec3 l, vec3 n, vec3 v, vec3 h, vec4 lightColorAndIntensity, float 
 }
 
 void main() {
-  vec3 viewFragmentNormal = normalize(reverseNormals ? -fragmentNormal : fragmentNormal);
+  vec3 viewFragmentNormal = normalize(loadMaterial() ? -fragmentNormal : fragmentNormal);
   fragNormal = vec4(normalize(viewFragmentNormal), 1.0) * 0.5 + 0.5;
 
   vec3 surfaceNormal = viewFragmentNormal;

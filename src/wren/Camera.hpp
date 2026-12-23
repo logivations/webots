@@ -150,6 +150,7 @@ namespace wren {
     }
 
     void updateFromParent() override;
+    void updateViewFromParent();  // called for each rendering, also when the scene tree is not traversed
     void update() const override;
 
   private:

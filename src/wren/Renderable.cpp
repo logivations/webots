@@ -21,6 +21,7 @@
 #include "GlState.hpp"
 #include "Material.hpp"
 #include "PointLight.hpp"
+#include "RenderList.hpp"
 #include "Scene.hpp"
 #include "ShaderProgram.hpp"
 #include "ShadowVolumeCaster.hpp"
@@ -50,6 +51,7 @@ namespace wren {
 
     mMesh = mesh;
     ++cShadowCasterChangeCount;
+    ++cSceneChangeCount;
     setBoundingVolumeDirty();
     setCastShadows(mIsCastShadowsRequested);
   }
@@ -57,6 +59,7 @@ namespace wren {
   void Renderable::setCastShadows(bool castShadows) {
     mIsCastShadowsRequested = castShadows;
     ++cShadowCasterChangeCount;
+    ++cSceneChangeCount;
     if (mMesh && !mMesh->supportShadows())
       castShadows = false;
 
@@ -160,15 +163,6 @@ namespace wren {
     if (!isVisible() || !mMesh)
       return;
 
-    if (Renderable::cUseMaterialName) {
-      const auto it = mOptionalMaterials.find(Renderable::cUseMaterialName);
-      if (it == mOptionalMaterials.end())
-        mEffectiveMaterial = NULL;
-      else
-        mEffectiveMaterial = it->second;
-    } else
-      mEffectiveMaterial = mDefaultMaterial;
-
     Scene::instance()->enqueueRenderable(this);
   }
 
@@ -188,6 +182,8 @@ namespace wren {
 
   void Renderable::setMatrixDirty() const {
     Node::setMatrixDirty();
+    if (mListIndex >= 0)
+      RenderList::notifyMoved(mListIndex);
 
     if (mIsCastShadowsRequested)
       ++cShadowCasterChangeCount;
@@ -213,7 +209,8 @@ namespace wren {
     mZSortedRendering(false),
     mFaceCulling(true),
     mInvertFrontFace(false),
-    mPointSize(-1.0f) {
+    mPointSize(-1.0f),
+    mListIndex(-1) {
   }
 
   Renderable::~Renderable() {

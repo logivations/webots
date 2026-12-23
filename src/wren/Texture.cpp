@@ -18,6 +18,7 @@
 #include "Debug.hpp"
 #include "GlState.hpp"
 #include "Material.hpp"
+#include "Node.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <GL/gl.h>
@@ -69,6 +70,7 @@ namespace wren {
   }
 
   unsigned int Texture::generateNewTexture() {
+    Node::notifySceneChange();
     unsigned int glTextureName;
     glGenTextures(1, &glTextureName);
     glstate::checkError();

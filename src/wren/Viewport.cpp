@@ -181,7 +181,7 @@ namespace wren {
       }
 
       for (size_t i = 0; i < mPostProcessingEffects.size(); ++i)
-        mPostProcessingEffects[i]->apply();
+        mPostProcessingEffects[i]->apply(false);
     }
   }
 
@@ -199,7 +199,7 @@ namespace wren {
         mAmbientOcclusionEffect->firstPass()->setInputTexture(0, mFrameBuffer->outputTexture(0));
       }
 
-      mAmbientOcclusionEffect->apply();
+      mAmbientOcclusionEffect->apply(false);
     }
 
     if (mCamera->flipY())
@@ -217,7 +217,7 @@ namespace wren {
         mAntiAliasingEffect->firstPass()->setInputTexture(0, mFrameBuffer->outputTexture(0));
       }
 
-      mAntiAliasingEffect->apply();
+      mAntiAliasingEffect->apply(false);
     }
   }
 

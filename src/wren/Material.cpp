@@ -16,6 +16,7 @@
 
 #include "Debug.hpp"
 #include "GlState.hpp"
+#include "RenderList.hpp"
 #include "ShaderProgram.hpp"
 #include "Texture.hpp"
 #include "TextureCubeMap.hpp"
@@ -28,6 +29,9 @@
 #else
 #include <glad/glad.h>
 #endif
+
+#include <algorithm>
+#include <cstring>
 
 namespace wren {
 
@@ -44,6 +48,7 @@ namespace wren {
     }
 
     mTextures[index].first = texture;
+    Node::notifySceneChange();
     if (texture)
       texture->addMaterialUser(this);
 
@@ -56,6 +61,7 @@ namespace wren {
     if (mTextureTransform)
       mTextureTransform->removeMaterialUser(this);
     mTextureTransform = transform;
+    Node::notifySceneChange();
     if (mTextureTransform)
       mTextureTransform->addMaterialUser(this);
   }
@@ -64,7 +70,7 @@ namespace wren {
     // For now only 2 texture flags are passed to the shader, this number can be increased when necessary
     assert(index < gMaxShaderCubemapTextures);
 
-    mTextureCubes[index].first = texture;
+    change(mTextureCubes[index].first, texture);
   }
 
   void Material::removeDeletedTexture(const Texture *texture) {
@@ -88,6 +94,8 @@ namespace wren {
   }
 
   Material::~Material() {
+    Node::notifySceneChange();
+    RenderList::notifyMaterialDeleted(this);
     for (auto &t : mTextures) {
       if (t.first)
         t.first->removeMaterialUser(this);
@@ -112,12 +120,12 @@ namespace wren {
   }
 
   void Material::bindTextures() const {
+    // the units of the samplers never change, ShaderProgram::prepareGl sets them
     for (int i = 0; i < gMaxShaderTextures; ++i) {
       if (mTextures[i].first) {
         mTextures[i].first->setTextureUnit(i);
         mTextures[i].first->bind(mTextures[i].second);
       }
-      glUniform1i(mEffectiveProgram->uniformLocation(static_cast<WrGlslLayoutUniform>(WR_GLSL_LAYOUT_UNIFORM_TEXTURE0 + i)), i);
     }
 
     for (int i = 0; i < gMaxShaderCubemapTextures; ++i) {
@@ -125,10 +133,52 @@ namespace wren {
         mTextureCubes[i].first->setTextureUnit(WR_GLSL_LAYOUT_UNIFORM_TEXTURE_CUBE0 + i);
         mTextureCubes[i].first->bind(mTextureCubes[i].second);
       }
-      glUniform1i(
-        mEffectiveProgram->uniformLocation(static_cast<WrGlslLayoutUniform>(WR_GLSL_LAYOUT_UNIFORM_TEXTURE_CUBE0 + i)),
-        WR_GLSL_LAYOUT_UNIFORM_TEXTURE_CUBE0 + i);
     }
+  }
+
+  static void appendTexture(const Texture *texture, const Texture::UsageParams &params, std::vector<size_t> &state) {
+    state.push_back(texture ? texture->glName() : 0);  // several Textures may share the same OpenGL texture
+    if (!texture)
+      return;
+    state.push_back(params.mWrapS | (params.mWrapT << 8) | (params.mWrapR << 16) | (params.mIsInterpolationEnabled << 24) |
+                    (params.mAreMipMapsEnabled << 25));
+    size_t values[3] = {0, 0, 0};
+    memcpy(values, glm::value_ptr(params.mBorderColor), 4 * sizeof(float));
+    memcpy(reinterpret_cast<char *>(values) + 4 * sizeof(float), &params.mAnisotropy, sizeof(float));
+    state.insert(state.end(), values, values + 3);
+  }
+
+  void Material::appendState(std::vector<size_t> &state) const {
+    const ShaderProgram *program = mDefaultProgram;
+    state.push_back(type());
+    state.push_back(reinterpret_cast<size_t>(program));
+    for (size_t i = 0; i < mTextures.size(); ++i) {
+      if (program->uniformLocation(static_cast<WrGlslLayoutUniform>(WR_GLSL_LAYOUT_UNIFORM_TEXTURE0 + i)) >= 0)
+        appendTexture(mTextures[i].first, mTextures[i].second, state);
+    }
+    for (size_t i = 0; i < mTextureCubes.size(); ++i) {
+      if (program->uniformLocation(static_cast<WrGlslLayoutUniform>(WR_GLSL_LAYOUT_UNIFORM_TEXTURE_CUBE0 + i)) >= 0)
+        appendTexture(mTextureCubes[i].first, mTextureCubes[i].second, state);
+    }
+    if (program->readsMaterialBuffer())
+      return;
+    if (program->usesMaterialParameters()) {
+      state.push_back(reinterpret_cast<size_t>(parameters()));
+      state.push_back(isColorPerVertex());
+    }
+    if (mTextureTransform && program->uniformLocation(WR_GLSL_LAYOUT_UNIFORM_TEXTURE_TRANSFORM) >= 0) {
+      const glm::mat4 &matrix = mTextureTransform->matrix();
+      size_t values[sizeof(glm::mat4) / sizeof(size_t)] = {};
+      memcpy(values, glm::value_ptr(matrix), sizeof(values));
+      state.insert(state.end(), values, values + sizeof(values) / sizeof(size_t));
+    }
+  }
+
+  void Material::notifyParametersChanged() {
+    if (mDefaultProgram && mDefaultProgram->readsMaterialBuffer())
+      RenderList::notifyMaterialChanged(this);
+    else
+      Node::notifySceneChange();
   }
 
   void Material::updateUniforms() const {

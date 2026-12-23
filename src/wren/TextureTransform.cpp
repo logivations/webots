@@ -36,24 +36,30 @@ namespace wren {
       material->setTextureTransform(NULL);
   }
 
+  void TextureTransform::notifyChange() {
+    mIsMatrixDirty = true;
+    for (Material *material : mMaterialsUsingThisInstance)
+      material->notifyParametersChanged();
+  }
+
   void TextureTransform::setCenter(float center_x, float center_y) {
     mCenter = glm::vec3(center_x, center_y, 0.0f);
-    mIsMatrixDirty = true;
+    notifyChange();
   }
 
   void TextureTransform::setPosition(float position_x, float position_y) {
     mPosition = glm::vec3(position_x, position_y, 0.0f);
-    mIsMatrixDirty = true;
+    notifyChange();
   }
 
   void TextureTransform::setRotation(float rotation) {
     mRotation = rotation;
-    mIsMatrixDirty = true;
+    notifyChange();
   }
 
   void TextureTransform::setScale(float scale_x, float scale_y) {
     mScale = glm::vec3(scale_x, scale_y, 1.0f);
-    mIsMatrixDirty = true;
+    notifyChange();
   }
 
   const glm::mat4 &TextureTransform::matrix() const {

@@ -47,6 +47,7 @@ namespace wren {
     TextureTransform();
     ~TextureTransform();
 
+    void notifyChange();
     void updateMatrix() const;
 
     // May be modified when getting matrix, thus mutable

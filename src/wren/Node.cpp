@@ -31,6 +31,7 @@ namespace wren {
   }
 
   unsigned long Node::cShadowCasterChangeCount = 0;
+  unsigned long Node::cSceneChangeCount = 0;
 
   const primitive::Aabb &Node::aabb() {
     if (mIsAabbDirty) {

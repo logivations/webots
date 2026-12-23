@@ -44,23 +44,23 @@ namespace wren {
     static void setUseMaterial(const char *materialName) { Renderable::cUseMaterialName = materialName; }
     static const char *useMaterial() { return Renderable::cUseMaterialName; }
 
-    void setDefaultMaterial(Material *material) { mDefaultMaterial = material; }
+    void setDefaultMaterial(Material *material) { change(mDefaultMaterial, material); }
     void setEffectiveMaterial(Material *material) { mEffectiveMaterial = material; }
-    void setOptionalMaterial(const std::string &name, Material *material) { mOptionalMaterials[name] = material; }
+    void setOptionalMaterial(const std::string &name, Material *material) { change(mOptionalMaterials[name], material); }
 
     // To ensure a valid bounding sphere, only set a Mesh to a Renderable after having called Mesh::setup.
     void setMesh(Mesh *mesh);
-    void setDrawingMode(WrRenderableDrawingMode drawingMode) { mDrawingMode = drawingMode; }
-    void setDrawingOrder(WrRenderableDrawingOrder drawingOrder) { mDrawingOrder = drawingOrder; }
-    void setVisibilityFlags(int flags) { mVisibilityFlags = flags; }
+    void setDrawingMode(WrRenderableDrawingMode drawingMode) { change(mDrawingMode, drawingMode); }
+    void setDrawingOrder(WrRenderableDrawingOrder drawingOrder) { change(mDrawingOrder, drawingOrder); }
+    void setVisibilityFlags(int flags) { change(mVisibilityFlags, flags); }
     void setCastShadows(bool castShadows);
     void setReceiveShadows(bool receiveShadows) { mReceiveShadows = receiveShadows; }
-    void setSceneCulling(bool culling) { mSceneCulling = culling; }
-    void setInViewSpace(bool inViewSpace) { mInViewSpace = inViewSpace; }
-    void setZSortedRendering(bool zSortedRendering) { mZSortedRendering = zSortedRendering; }
-    void setFaceCulling(bool faceCulling) { mFaceCulling = faceCulling; }
-    void setPointSize(float pointSize) { mPointSize = pointSize; }
-    void setInvertFrontFace(bool invertFrontFace) { mInvertFrontFace = invertFrontFace; }
+    void setSceneCulling(bool culling) { change(mSceneCulling, culling); }
+    void setInViewSpace(bool inViewSpace) { change(mInViewSpace, inViewSpace); }
+    void setZSortedRendering(bool zSortedRendering) { change(mZSortedRendering, zSortedRendering); }
+    void setFaceCulling(bool faceCulling) { change(mFaceCulling, faceCulling); }
+    void setPointSize(float pointSize) { change(mPointSize, pointSize); }
+    void setInvertFrontFace(bool invertFrontFace) { change(mInvertFrontFace, invertFrontFace); }
 
     const glm::mat4 &parentMatrix() const;
     Material *defaultMaterial() const { return mDefaultMaterial; }
@@ -79,6 +79,9 @@ namespace wren {
     bool isInViewSpace() const { return mInViewSpace; }
     bool zSortedRendering() const;
     bool invertFrontFace() const { return mInvertFrontFace; }
+    bool faceCulling() const { return mFaceCulling; }
+    float pointSize() const { return mPointSize; }
+    void setListIndex(int index) { mListIndex = index; }  // in the RenderList
     void render(const ShaderProgram *program = NULL);
     void renderWithoutMaterial(const ShaderProgram *program);
 
@@ -96,6 +99,13 @@ namespace wren {
 
   private:
     static const char *cUseMaterialName;
+
+    template<class T> static void change(T &member, const T &value) {
+      if (member == value)
+        return;
+      member = value;
+      notifySceneChange();
+    }
 
     Renderable();
     virtual ~Renderable() override;
@@ -127,6 +137,7 @@ namespace wren {
     bool mFaceCulling;
     bool mInvertFrontFace;
     float mPointSize;
+    int mListIndex;
 
     primitive::Sphere mBoundingSphereInViewSpace;
   };

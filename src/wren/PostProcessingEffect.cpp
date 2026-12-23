@@ -246,14 +246,14 @@ namespace wren {
     printPasses();
   }
 
-  void PostProcessingEffect::apply() {
+  void PostProcessingEffect::apply(bool isResultFinal) {
     assert(mResultProgram);
     assert(!mResultFrameBuffer || mResultFrameBuffer->outputTexture(0));
 
     for (size_t i = 0; i < mPasses.size(); ++i)
       mPasses[i]->apply();
 
-    renderToResultFrameBuffer();
+    renderToResultFrameBuffer(isResultFinal);
 
     for (size_t i = 0; i < mPasses.size(); ++i) {
       for (Texture *texture : mPasses[i]->inputTextures()) {
@@ -278,7 +278,7 @@ namespace wren {
     StaticMesh::deleteMesh(mMesh);
   }
 
-  void PostProcessingEffect::renderToResultFrameBuffer() {
+  void PostProcessingEffect::renderToResultFrameBuffer(bool isResultFinal) {
     if (mResultFrameBuffer) {
       // Causes a bug when the shadows are on in the streaming-viewer if we don't disable this buffer here.
 #ifdef __EMSCRIPTEN__
@@ -308,10 +308,8 @@ namespace wren {
 
     mMesh->render(GL_TRIANGLES);
 
-    if (mResultFrameBuffer) {
-      if (mResultFrameBuffer->isCopyingEnabled())
-        mResultFrameBuffer->initiateCopyToPbo();
-    }
+    if (isResultFinal && mResultFrameBuffer && mResultFrameBuffer->isCopyingEnabled())
+      mResultFrameBuffer->initiateCopyToPbo();
   }
 
 }  // namespace wren

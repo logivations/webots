@@ -17,6 +17,7 @@
 #include "ContainerUtils.hpp"
 #include "Debug.hpp"
 #include "GlState.hpp"
+#include "RenderList.hpp"
 #include "ShadowMap.hpp"
 #include "Texture.hpp"
 
@@ -140,6 +141,9 @@ namespace wren {
   ShaderProgram::ShaderProgram() :
     mGlName(0),
     mUniformLocations(WR_GLSL_LAYOUT_UNIFORM_COUNT, -1),
+    mReverseNormalsLocation(-1),
+    mReadsInstances(false),
+    mReadsMaterialBuffer(false),
     mHasVertexShaderCompilationFailed(false),
     mHasFragmentShaderCompilationFailed(false) {
     mUniforms.reserve(WR_GLSL_LAYOUT_UNIFORM_COUNT);
@@ -211,7 +215,21 @@ namespace wren {
     for (WrGlslLayoutUniform uni : mUniforms) {
       mUniformLocations[uni] = glGetUniformLocation(mGlName, GlslLayout::gUniformNames[uni]);
       assert(mUniformLocations[uni] != -1);
+
+      // the materials always bind a texture to the unit of the same index
+      if (uni <= WR_GLSL_LAYOUT_UNIFORM_TEXTURE_CUBE1)
+        glUniform1i(mUniformLocations[uni], uni);
     }
+
+    // buffers of the RenderList, they stay bound to their own texture units
+    mReverseNormalsLocation = glGetUniformLocation(mGlName, "reverseNormals");
+    mReadsInstances = glGetAttribLocation(mGlName, "instance") >= 0;
+    if (mReadsInstances)
+      glUniform1i(glGetUniformLocation(mGlName, "transforms"), RenderList::cTransformTextureUnit);
+    const int materialsLocation = glGetUniformLocation(mGlName, "materials");
+    mReadsMaterialBuffer = mReadsInstances && materialsLocation >= 0;
+    if (materialsLocation >= 0)
+      glUniform1i(materialsLocation, RenderList::cMaterialTextureUnit);
 
     for (WrGlslLayoutUniformBuffer ub : mUniformBuffers) {
       unsigned int uniformBlockIndex = glGetUniformBlockIndex(mGlName, GlslLayout::gUniformBufferNames[ub]);

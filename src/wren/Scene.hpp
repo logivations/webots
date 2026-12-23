@@ -16,6 +16,7 @@
 #define SCENE_HPP
 
 #include "GlslLayout.hpp"
+#include "RenderList.hpp"
 #include "ShadowMap.hpp"
 #include "Primitive.hpp"
 
@@ -87,6 +88,7 @@ namespace wren {
     const std::vector<SpotLight *> &spotLights() const { return mSpotLightsActive; }
 
     void enqueueRenderable(Renderable *renderable);
+    void enqueueCamera(Camera *camera) { mRenderList.addCamera(camera); }
 
     int computeNodeCount() const;
     static void printSceneTree();
@@ -109,19 +111,12 @@ namespace wren {
     void updateFogUniformBuffer();
     void updateShadowMap();
 
-    RenderQueueIterator partitionByVisibility(RenderQueueIterator first, RenderQueueIterator last);
-    RenderQueueIterator partitionByViewability(RenderQueueIterator first, RenderQueueIterator last);
-    static RenderQueueIterator partitionByTranslucency(RenderQueueIterator first, RenderQueueIterator last);
-    static RenderQueueIterator partitionByUseMaterial(RenderQueueIterator first, RenderQueueIterator last);
     static RenderQueueIterator partitionByStencilProgram(RenderQueueIterator first, RenderQueueIterator last);
     static RenderQueueIterator partitionByShadowReceiving(RenderQueueIterator first, RenderQueueIterator last);
 
     ShadowVolumeIterator partitionShadowsByVisibility(ShadowVolumeIterator first, ShadowVolumeIterator last, LightNode *light);
 
-    static void sortRenderQueueByState(RenderQueueIterator first, RenderQueueIterator last);
-    void sortRenderQueueByDistance(RenderQueueIterator first, RenderQueueIterator last) const;
-
-    static void renderDefault(RenderQueueIterator first, RenderQueueIterator last, bool disableDepthTest = false);
+    void renderDefault(const RenderList::Selection &selection, bool disableDepthTest = false);
     void renderStencilPerLight(LightNode *light, RenderQueueIterator first, RenderQueueIterator firstShadowReceiver,
                                RenderQueueIterator last);
     void renderStencilShadowVolumesDepthPass(ShadowVolumeCaster *shadowVolume, LightNode *light);
@@ -131,7 +126,7 @@ namespace wren {
                                              bool applyShadows = true);
     void renderStencilFog(RenderQueueIterator first, RenderQueueIterator last) const;
     static void renderStencilWithoutProgram(RenderQueueIterator first, RenderQueueIterator last);
-    static void renderTranslucent(RenderQueueIterator first, RenderQueueIterator last, bool disableDepthTest = false);
+    void renderTranslucent(const RenderList::Selection &selection, bool disableDepthTest = false);
 
     static Scene *cInstance;
 
@@ -157,7 +152,10 @@ namespace wren {
     ShadowMap mShadowMap;
     bool mIsShadowMapPossible;  // a single directional light casts shadows
     bool mIsShadowMapActive;    // for the current viewport
-    std::vector<RenderQueue> mRenderQueues;
+    RenderList mRenderList;
+    RenderList::Selection mOpaqueSelection;  // of the current viewport
+    RenderList::Selection mTranslucentSelection;
+    RenderQueue mStencilQueue;  // opaque Renderables of the current viewport, only used with shadow volumes
     Renderable *mSkybox;
     Renderable *mHdrClearQuad;
     ShaderProgram *mFogProgram;
