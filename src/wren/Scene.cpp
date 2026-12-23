@@ -25,6 +25,7 @@
 #include "GlUser.hpp"
 #include "Id.hpp"
 #include "Material.hpp"
+#include "MultisampleTarget.hpp"
 #include "Node.hpp"
 #include "Overlay.hpp"
 #include "PbrMaterial.hpp"
@@ -272,6 +273,7 @@ namespace wren {
             glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
           renderDefault(mOpaqueSelection, i > 0);
+          mCurrentViewport->resolveMultisampling();
           mCurrentViewport->applyPostProcessing();
         }
       } else {
@@ -334,6 +336,7 @@ namespace wren {
   Scene::~Scene() {
     // Cleanup static meshes used for AABBs & bounding spheres draw
     config::cleanup();
+    MultisampleTarget::cleanup();
 
     reset();
 
@@ -508,6 +511,8 @@ namespace wren {
           config::drawAabb(renderable->aabb());
       }
     }
+
+    mCurrentViewport->resolveMultisampling();
 
     // we want multiple effects to overwrite the viewport's post-processing effect framebuffer so we can't use GL_LESS or from
     // the second effect onwards the effects won't get written to the viewport's framebuffer

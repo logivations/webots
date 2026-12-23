@@ -19,6 +19,7 @@
 #include "WbVector2.hpp"
 
 #include "wren/texture.h"
+#include "WbWrenCameraLook.hpp"
 
 #include <QtCore/QObject>
 #include <QtCore/QVector>
@@ -43,7 +44,6 @@ class WbWrenMotionBlur;
 class WbWrenNoiseMask;
 class WbWrenRangeNoise;
 class WbWrenRangeQuantization;
-class WbWrenSmaa;
 
 class WbWrenCamera : public QObject {
   Q_OBJECT
@@ -82,6 +82,7 @@ public:
   void setMinRange(float minRange);
   void setMaxRange(float maxRange);
   void setFieldOfView(float fov);
+  void setLook(const WbCameraLook &look);
   void setColorNoise(float colorNoise);
   void setRangeNoise(float rangeNoise);
   void setRangeResolution(float resolution);
@@ -174,6 +175,7 @@ private:
   WrTextureInternalFormat mTextureFormat;
 
   WbWrenBloom *mWrenBloom[CAMERA_ORIENTATION_COUNT];
+  WbWrenCameraLook *mWrenCameraLook[CAMERA_ORIENTATION_COUNT];
   WbWrenColorNoise *mWrenColorNoise[CAMERA_ORIENTATION_COUNT];
   WbWrenDepthOfField *mWrenDepthOfField[CAMERA_ORIENTATION_COUNT];
   WbWrenGtao *mWrenGtao[CAMERA_ORIENTATION_COUNT];
@@ -183,9 +185,9 @@ private:
   WbWrenNoiseMask *mWrenNoiseMask[CAMERA_ORIENTATION_COUNT];
   WbWrenRangeNoise *mWrenRangeNoise[CAMERA_ORIENTATION_COUNT];
   WbWrenRangeQuantization *mWrenRangeQuantization[CAMERA_ORIENTATION_COUNT];
-  WbWrenSmaa *mWrenSmaa[CAMERA_ORIENTATION_COUNT];
   const float *mInverseViewMatrix[CAMERA_ORIENTATION_COUNT];
 
+  WbCameraLook mLook;
   float mColorNoiseIntensity;
   float mRangeNoiseIntensity;
   float mDepthResolution;

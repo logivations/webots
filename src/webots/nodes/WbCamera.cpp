@@ -109,6 +109,11 @@ void WbCamera::init() {
   mLensFlare = findSFNode("lensFlare");
   mFar = findSFDouble("far");
   mExposure = findSFDouble("exposure");
+  mToneGamma = findSFDouble("toneGamma");
+  mToneGain = findSFDouble("toneGain");
+  mBlur = findSFDouble("blur");
+  mVignetting = findSFDouble("vignetting");
+  mGrain = findSFDouble("grain");
 
   // backward compatibility
   WbSFBool *sphericalField = findSFBool("spherical");
@@ -197,6 +202,7 @@ void WbCamera::preFinalize() {
   updateNear();
   updateFar();
   updateExposure();
+  updateLook();
   updateBloomThreshold();
   updateAmbientOcclusionRadius();
 }
@@ -222,6 +228,8 @@ void WbCamera::postFinalize() {
   connect(mNear, &WbSFDouble::changed, this, &WbCamera::updateNear);
   connect(mFar, &WbSFDouble::changed, this, &WbCamera::updateFar);
   connect(mExposure, &WbSFDouble::changed, this, &WbCamera::updateExposure);
+  for (const WbSFDouble *field : {mToneGamma, mToneGain, mBlur, mVignetting, mGrain})
+    connect(field, &WbSFDouble::changed, this, &WbCamera::updateLook);
   connect(mAmbientOcclusionRadius, &WbSFDouble::changed, this, &WbCamera::updateAmbientOcclusionRadius);
   connect(mBloomThreshold, &WbSFDouble::changed, this, &WbCamera::updateBloomThreshold);
   connect(mAntiAliasing, &WbSFBool::changed, this, &WbAbstractCamera::updateAntiAliasing);
@@ -922,6 +930,7 @@ void WbCamera::createWrenCamera() {
   applyFocalSettingsToWren();
   applyFarToWren();
   updateExposure();
+  updateLook();
   updateBloomThreshold();
   updateAmbientOcclusionRadius();
 
@@ -981,6 +990,7 @@ void WbCamera::setup() {
 
   updateNoiseMaskUrl();
   updateExposure();
+  updateLook();
   updateAmbientOcclusionRadius();
   updateBloomThreshold();
   connect(mNoiseMaskUrl, &WbSFString::changed, this, &WbCamera::updateNoiseMaskUrl);
@@ -1179,6 +1189,25 @@ void WbCamera::updateExposure() {
 
   if (mWrenCamera)
     mWrenCamera->setExposure(mExposure->value());
+}
+
+void WbCamera::updateLook() {
+  // each call returns true if it changed the value: the signal of this change calls this function again
+  if (WbFieldChecker::resetDoubleIfNonPositive(this, mToneGamma, 1.0) ||
+      WbFieldChecker::resetDoubleIfNegative(this, mToneGain, 1.0) || WbFieldChecker::resetDoubleIfNegative(this, mBlur, 0.0) ||
+      WbFieldChecker::resetDoubleIfNotInRangeWithIncludedBounds(this, mVignetting, 0.0, 1.0, 0.0) ||
+      WbFieldChecker::resetDoubleIfNegative(this, mGrain, 0.0))
+    return;
+
+  if (mWrenCamera) {
+    WbCameraLook look;
+    look.mGamma = mToneGamma->value();
+    look.mGain = mToneGain->value();
+    look.mBlur = mBlur->value();
+    look.mVignetting = mVignetting->value();
+    look.mGrain = mGrain->value();
+    mWrenCamera->setLook(look);
+  }
 }
 
 void WbCamera::updateAmbientOcclusionRadius() {

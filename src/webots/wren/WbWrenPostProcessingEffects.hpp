@@ -32,6 +32,7 @@ namespace WbWrenPostProcessingEffects {
                                        WrTexture *colorTexture, WrTexture *depthTexture);
   WrPostProcessingEffect *motionBlur(float width, float height, WrTextureInternalFormat textureFormat);
   WrPostProcessingEffect *colorNoise(float width, float height, WrTextureInternalFormat textureFormat);
+  WrPostProcessingEffect *cameraLook(float width, float height, WrTextureInternalFormat textureFormat);
   WrPostProcessingEffect *rangeNoise(float width, float height, WrTextureInternalFormat textureFormat);
   WrPostProcessingEffect *depthResolution(float width, float height, WrTextureInternalFormat textureFormat);
   WrPostProcessingEffect *noiseMask(float width, float height, WrTextureInternalFormat textureFormat,

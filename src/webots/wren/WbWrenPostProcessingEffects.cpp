@@ -264,6 +264,25 @@ WrPostProcessingEffect *WbWrenPostProcessingEffects::colorNoise(float width, flo
   return colorNoise;
 }
 
+WrPostProcessingEffect *WbWrenPostProcessingEffects::cameraLook(float width, float height,
+                                                                WrTextureInternalFormat textureFormat) {
+  WrPostProcessingEffect *cameraLook = wr_post_processing_effect_new();
+  wr_post_processing_effect_set_drawing_index(cameraLook, WbWrenRenderingContext::PP_CAMERA_LOOK);
+  WrPostProcessingEffectPass *pass = wr_post_processing_effect_pass_new();
+  wr_post_processing_effect_pass_set_name(pass, "CameraLook");
+  wr_post_processing_effect_pass_set_program(pass, WbWrenShaders::cameraLookShader());
+  wr_post_processing_effect_pass_set_output_size(pass, width, height);
+  wr_post_processing_effect_pass_set_input_texture_count(pass, 1);
+  wr_post_processing_effect_pass_set_output_texture_count(pass, 1);
+  wr_post_processing_effect_pass_set_output_texture_format(pass, 0, textureFormat);
+  wr_post_processing_effect_pass_set_alpha_blending(pass, false);
+  wr_post_processing_effect_append_pass(cameraLook, pass);
+
+  wr_post_processing_effect_set_result_program(cameraLook, WbWrenShaders::passThroughShader());
+
+  return cameraLook;
+}
+
 WrPostProcessingEffect *WbWrenPostProcessingEffects::rangeNoise(float width, float height,
                                                                 WrTextureInternalFormat textureFormat) {
   WrPostProcessingEffect *rangeNoise = wr_post_processing_effect_new();

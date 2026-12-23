@@ -15,6 +15,11 @@ Camera {
   SFFloat  ambientOcclusionRadius 0        # [0, inf)
   SFFloat  bloomThreshold         -1.0     # [-1, inf)
   SFFloat  motionBlur             0.0      # [0, inf)
+  SFFloat  toneGamma              1.0      # (0, inf)
+  SFFloat  toneGain               1.0      # [0, inf)
+  SFFloat  blur                   0.0      # [0, inf)
+  SFFloat  vignetting             0.0      # [0, 1]
+  SFFloat  grain                  0.0      # [0, inf)
   SFFloat  noise                  0.0      # [0, 1]
   SFString noiseMaskUrl           ""       # any string
   SFNode   lens                   NULL     # {Lens, PROTO}
@@ -72,6 +77,7 @@ More information on frustums in the corresponding subsection below.
 - The `antiAliasing` field switches on or off (the default) anti-aliasing effect on the camera images.
 Aliasing artifacts can appear as jagged edges (or moiré patterns, strobing, etc.).
 Anti-aliasing is a technique that selectively blurs these jagged edges (and thus makes them look more smooth) in the rendered camera image, similar to an anti-aliasing filter in real camera sensors.
+The scene is drawn with four samples per pixel (multisampling).
 
 - The `ambientOcclusionRadius` field denotes the radius of geometric occlusion searches in the scene.
 Increasing the radius can increase occlusion from further objects.
@@ -92,6 +98,13 @@ The value of this field represents the response time of the camera pixels in mil
 Of course smaller the time step is, better the effect is.
 Note that this feature is computationally expensive and can considerably reduce the simulation speed.
 Furthermore, it is useless to set a value smaller than the camera time step as it would not have any visible effect.
+
+- The `toneGamma`, `toneGain`, `blur`, `vignetting` and `grain` fields make the image resemble the one of a real camera.
+They are applied on the graphics card and cost much less than the same steps in a controller.
+The color channels (0 to 1) are raised to the power of `toneGamma` and multiplied with `toneGain`: a gamma above 1.0 increases the contrast.
+`blur` is the standard deviation, in pixels, of the blur of the lens.
+`vignetting` darkens the image towards its corners, a value of 1.0 results in black corners.
+`grain` is the standard deviation of a gray noise whose grains cover about two pixels, as left over by the demosaicing and the noise filter of a camera. In contrast to `noise`, adjacent pixels and the color channels are not independent.
 
 - If the `noise` field is greater than 0.0, this adds a gaussian noise to each RGB channel of a color image.
 A value of 0.0 corresponds to remove the noise and thus saving computation time.

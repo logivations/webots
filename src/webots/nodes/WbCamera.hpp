@@ -81,6 +81,11 @@ private:
   WbSFNode *mLensFlare;
   WbSFDouble *mFar;
   WbSFDouble *mExposure;
+  WbSFDouble *mToneGamma;
+  WbSFDouble *mToneGain;
+  WbSFDouble *mBlur;
+  WbSFDouble *mVignetting;
+  WbSFDouble *mGrain;
 
   // private functions
   void addConfigureToStream(WbDataStream &stream, bool reconfigure = false) override;
@@ -142,6 +147,7 @@ private slots:
   void updateNear();
   void updateFar();
   void updateExposure();
+  void updateLook();
   void updateAmbientOcclusionRadius();
   void updateBloomThreshold();
   void updateNoiseMaskUrl();

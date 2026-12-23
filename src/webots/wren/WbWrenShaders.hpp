@@ -22,6 +22,7 @@ namespace WbWrenShaders {
   WrShaderProgram *bloomBlendShader();
   WrShaderProgram *brightPassShader();
   WrShaderProgram *boundingVolumeShader();
+  WrShaderProgram *cameraLookShader();
   WrShaderProgram *colorNoiseShader();
   WrShaderProgram *coordinateSystemShader();
   WrShaderProgram *defaultShader();
