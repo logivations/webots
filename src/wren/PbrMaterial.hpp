@@ -54,6 +54,8 @@ namespace wren {
     void clearMaterial() override;
     void bind(bool bindProgram = true) const override;
     size_t sortingId() const override;
+    const void *parameters() const override;
+    const float *parameterValues(size_t &count) const override;
     void updateTranslucency() override;
 
   private:

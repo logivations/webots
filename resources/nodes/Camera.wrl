@@ -31,6 +31,11 @@ Camera {
   field    SFFloat                                        ambientOcclusionRadius 0            # radius of ambient occlusion for this camera
   field    SFFloat                                        bloomThreshold         -1.0         # threshold of above which pixels bloom for this camera
   field    SFFloat                                        motionBlur             0.0          # response time of the image in milliseconds
+  field    SFFloat                                        toneGamma              1.0          # contrast of the image: pixel values are raised to this power
+  field    SFFloat                                        toneGain               1.0          # factor of the pixel values after toneGamma
+  field    SFFloat                                        blur                   0.0          # blur of the lens: standard deviation in pixels
+  field    SFFloat                                        vignetting             0.0          # darkening of the corners of the image, range is [0,1]
+  field    SFFloat                                        grain                  0.0          # gray noise with a size of about 2 pixels: standard deviation
   field    SFFloat                                        noise                  0.0          # add a noise to the pixel values
   field    SFString                                       noiseMaskUrl           ""           # user-defined noise texture
   field    SFNode                                         lens                   NULL         # a Lens node

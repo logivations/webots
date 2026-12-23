@@ -71,6 +71,18 @@ namespace wren {
       return mUniformLocations[uniform];
     }
 
+    int reverseNormalsLocation() const { return mReverseNormalsLocation; }  // -1 if the program has no such uniform
+    // How the program can be used by a RenderList: transforms and material parameters read from the buffers of the list
+    bool readsInstances() const { return mReadsInstances; }
+    bool readsMaterialBuffer() const { return mReadsMaterialBuffer; }
+    bool usesMaterialParameters() const {
+      for (const WrGlslLayoutUniformBuffer buffer : mUniformBuffers) {
+        if (buffer == WR_GLSL_LAYOUT_UNIFORM_BUFFER_MATERIAL_PBR || buffer == WR_GLSL_LAYOUT_UNIFORM_BUFFER_MATERIAL_PHONG)
+          return true;
+      }
+      return uniformLocation(WR_GLSL_LAYOUT_UNIFORM_COLOR_PER_VERTEX) >= 0;
+    }
+
     bool hasVertexShadercompilationFailed() const { return mHasVertexShaderCompilationFailed; }
     bool hasFragmentShadercompilationFailed() const { return mHasFragmentShaderCompilationFailed; }
     const std::string &compilationLog() const { return mCompilationLog; }
@@ -99,6 +111,9 @@ namespace wren {
     std::vector<WrGlslLayoutUniform> mUniforms;
     std::vector<WrGlslLayoutUniformBuffer> mUniformBuffers;
     std::vector<int> mUniformLocations;
+    int mReverseNormalsLocation;
+    bool mReadsInstances;
+    bool mReadsMaterialBuffer;
 
     std::unordered_map<std::string, CustomUniformBase *> mCustomUniforms;
 

@@ -25,6 +25,7 @@
 #include "GlUser.hpp"
 #include "Id.hpp"
 #include "Material.hpp"
+#include "MultisampleTarget.hpp"
 #include "Node.hpp"
 #include "Overlay.hpp"
 #include "PbrMaterial.hpp"
@@ -261,25 +262,18 @@ namespace wren {
       // Simplified rendering in case use material is set (for example when picking)
       if (Renderable::useMaterial()) {
         DEBUG("Rendering using material \"" << Renderable::useMaterial() << "\"");
+        mRenderList.cull(viewport->camera(), viewport->visibilityMask(), true);
         for (int i = 0; i < WR_RENDERABLE_DRAWING_ORDER_COUNT; ++i) {
-          if (!mRenderQueues[i].size())
-            continue;
-
-          RenderQueueIterator firstInvisibleRenderable =
-            partitionByVisibility(mRenderQueues[i].begin(), mRenderQueues[i].end());
-          RenderQueueIterator firstCulledRenderable =
-            partitionByViewability(mRenderQueues[i].begin(), firstInvisibleRenderable);
-
-          // Only render Renderables that have the optional material currently in use
-          RenderQueueIterator firstWithoutUseMaterial = partitionByUseMaterial(mRenderQueues[i].begin(), firstCulledRenderable);
-          if (firstWithoutUseMaterial == mRenderQueues[i].begin())
+          // Only the Renderables that have the optional material currently in use
+          mRenderList.select(i, mOpaqueSelection, NULL);
+          if (mOpaqueSelection.empty())
             continue;
 
           if (mClearDepth && i > 0)
             glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
-          sortRenderQueueByState(mRenderQueues[i].begin(), firstWithoutUseMaterial);
-          renderDefault(mRenderQueues[i].begin(), firstWithoutUseMaterial, i > 0);
+          renderDefault(mOpaqueSelection, i > 0);
+          mCurrentViewport->resolveMultisampling();
           mCurrentViewport->applyPostProcessing();
         }
       } else {
@@ -299,7 +293,7 @@ namespace wren {
   }
 
   void Scene::enqueueRenderable(Renderable *renderable) {
-    mRenderQueues[renderable->drawingOrder()].push_back(renderable);
+    mRenderList.add(renderable);
 
     if (mIsShadowMapPossible && renderable->isCastShadowsRequested() && !renderable->isTranslucent() && !renderable->isInViewSpace() &&
         renderable->drawingOrder() == WR_RENDERABLE_DRAWING_ORDER_MAIN &&
@@ -323,7 +317,6 @@ namespace wren {
     mCurrentViewport(NULL),
     mIsShadowMapPossible(false),
     mIsShadowMapActive(false),
-    mRenderQueues(WR_RENDERABLE_DRAWING_ORDER_COUNT),
     mSkybox(NULL),
     mHdrClearQuad(NULL),
     mFogProgram(NULL),
@@ -343,6 +336,7 @@ namespace wren {
   Scene::~Scene() {
     // Cleanup static meshes used for AABBs & bounding spheres draw
     config::cleanup();
+    MultisampleTarget::cleanup();
 
     reset();
 
@@ -359,17 +353,22 @@ namespace wren {
     // Perform accumulated OpenGL state changes
     GlUser::applyGl();
 
-    // Update the scene tree and enqueue Renderables
-    for (RenderQueue &renderQueue : mRenderQueues)
-      renderQueue.clear();
-
-    mShadowVolumeQueue.clear();
-    mShadowMapQueue.clear();
-    mIsShadowMapPossible = ShadowMap::isEnabled() && !Renderable::useMaterial() && config::areShadowsEnabled() &&
-                           LightNode::activeLightsCastingShadows() == 1 &&
-                           LightNode::activeLightsCastingShadows(LightNode::TYPE_DIRECTIONAL) == 1;
-
-    mRoot->updateFromParent();
+    const bool isShadowMapPossible = ShadowMap::isEnabled() && config::areShadowsEnabled() &&
+                                     LightNode::activeLightsCastingShadows() == 1 &&
+                                     LightNode::activeLightsCastingShadows(LightNode::TYPE_DIRECTIONAL) == 1;
+    if (mRenderList.isOutdated() || isShadowMapPossible != mIsShadowMapPossible) {
+      mIsShadowMapPossible = isShadowMapPossible;
+      mRenderList.clear();
+      mShadowVolumeQueue.clear();
+      mShadowMapQueue.clear();
+      mRoot->updateFromParent();
+      mRenderList.finish();
+    } else {
+      mRenderList.updateCameras();
+      mRenderList.updateMovedObjects();
+      mRenderList.updateChangedMaterials();
+    }
+    mRenderList.setMaterialName(Renderable::useMaterial());
 
     // cppcheck-suppress reademptycontainer
     DEBUG("Number of shadow-casting Renderables: " << mShadowVolumeQueue.size());
@@ -432,31 +431,23 @@ namespace wren {
 #endif
     }
 
-    RenderQueue *renderQueue = &mRenderQueues[WR_RENDERABLE_DRAWING_ORDER_MAIN];
-    DEBUG("Rendering queue 0, number of Renderables: " << renderQueue->size());
-
-    RenderQueueIterator firstInvisibleRenderable = partitionByVisibility(renderQueue->begin(), renderQueue->end());
-    DEBUG("Number of visible Renderables: " << firstInvisibleRenderable - renderQueue->begin());
-
-    RenderQueueIterator firstCulledRenderable =
-      culling ? partitionByViewability(renderQueue->begin(), firstInvisibleRenderable) : renderQueue->end();
-    DEBUG("Number of non-culled Renderables: " << firstCulledRenderable - renderQueue->begin());
-
-    RenderQueueIterator firstOpaqueRenderable = renderQueue->begin();
-    if (mTranslucence)
-      firstOpaqueRenderable = partitionByTranslucency(renderQueue->begin(), firstCulledRenderable);
-
-    DEBUG("Number of opaque Renderables: " << firstCulledRenderable - firstOpaqueRenderable);
-    DEBUG("Number of translucent & z-sorted Renderables: " << firstOpaqueRenderable - renderQueue->begin());
-
-    sortRenderQueueByState(firstOpaqueRenderable, firstCulledRenderable);
-    sortRenderQueueByDistance(renderQueue->begin(), firstOpaqueRenderable);
+    // without culling, everything is drawn whatever its visibility flags are
+    mRenderList.cull(mCurrentViewport->camera(), culling ? mCurrentViewport->visibilityMask() : ~0, culling);
+    mRenderList.select(WR_RENDERABLE_DRAWING_ORDER_MAIN, mOpaqueSelection, mTranslucence ? &mTranslucentSelection : NULL);
+    DEBUG("Number of opaque Renderables: " << mOpaqueSelection.size());
 
     DEBUG("Rendering opaque renderables");
     if (!mIsShadowMapActive && config::areShadowsEnabled() && mCurrentViewport->areShadowsEnabled() &&
         LightNode::activeLightsCastingShadows() > 0) {
       DEBUG("Rendering ambient and emissive illumination");
 
+      mStencilQueue.clear();
+      for (const RenderList::Item *item : mOpaqueSelection) {
+        item->mRenderable->setEffectiveMaterial(item->mMaterial);
+        mStencilQueue.push_back(item->mRenderable);
+      }
+      const RenderQueueIterator firstOpaqueRenderable = mStencilQueue.begin();
+      const RenderQueueIterator firstCulledRenderable = mStencilQueue.end();
       RenderQueueIterator firstWithoutStencilProgram = partitionByStencilProgram(firstOpaqueRenderable, firstCulledRenderable);
       RenderQueueIterator firstShadowReceiver = partitionByShadowReceiving(firstOpaqueRenderable, firstWithoutStencilProgram);
 
@@ -494,27 +485,34 @@ namespace wren {
       // Render renderables which don't have stencil shadow shaders
       renderStencilWithoutProgram(firstWithoutStencilProgram, firstCulledRenderable);
     } else {
-      renderDefault(firstOpaqueRenderable, firstCulledRenderable);
+      renderDefault(mOpaqueSelection);
       mCurrentViewport->applyAmbientOcclusion();
     }
 
-    if (firstOpaqueRenderable - renderQueue->begin()) {
+    if (mTranslucence && !mTranslucentSelection.empty()) {
       DEBUG("Rendering translucent renderables");
-      renderTranslucent(renderQueue->begin(), firstOpaqueRenderable);
+      RenderList::sortByDistance(mTranslucentSelection, mCurrentViewport->camera()->view());
+      renderTranslucent(mTranslucentSelection);
     }
 
     // Draw bounding volumes if enabled
     if (config::showBoundingSpheres()) {
       DEBUG("Drawing bounding spheres");
-      for (auto it = renderQueue->begin(); it < renderQueue->end(); ++it)
-        config::drawBoundingSphere((*it)->boundingSphere());
+      for (const Renderable *renderable : mRenderList.renderables()) {
+        if (renderable->drawingOrder() == WR_RENDERABLE_DRAWING_ORDER_MAIN)
+          config::drawBoundingSphere(renderable->boundingSphere());
+      }
     }
 
     if (config::showAabbs()) {
       DEBUG("Drawing AABBs");
-      for (auto it = renderQueue->begin(); it < renderQueue->end(); ++it)
-        config::drawAabb((*it)->aabb());
+      for (Renderable *renderable : mRenderList.renderables()) {
+        if (renderable->drawingOrder() == WR_RENDERABLE_DRAWING_ORDER_MAIN)
+          config::drawAabb(renderable->aabb());
+      }
     }
+
+    mCurrentViewport->resolveMultisampling();
 
     // we want multiple effects to overwrite the viewport's post-processing effect framebuffer so we can't use GL_LESS or from
     // the second effect onwards the effects won't get written to the viewport's framebuffer
@@ -525,34 +523,22 @@ namespace wren {
 
     // Draw Renderables not part of main queue
     for (int i = WR_RENDERABLE_DRAWING_ORDER_MAIN + 1; i < WR_RENDERABLE_DRAWING_ORDER_COUNT; ++i) {
-      if (!mRenderQueues[i].size())
+      if (mRenderList.isEmpty(i))
         continue;
 
       if (mClearDepth)
         glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
-      renderQueue = &mRenderQueues[i];
-      DEBUG("Rendering queue " << i << ", number of Renderables: " << renderQueue->size());
-
-      firstInvisibleRenderable = partitionByVisibility(renderQueue->begin(), renderQueue->end());
-      firstCulledRenderable =
-        culling ? partitionByViewability(renderQueue->begin(), firstInvisibleRenderable) : renderQueue->end();
-      firstOpaqueRenderable = renderQueue->begin();
-
-      if (mTranslucence)
-        firstOpaqueRenderable = partitionByTranslucency(renderQueue->begin(), firstCulledRenderable);
-
-      sortRenderQueueByState(firstOpaqueRenderable, firstCulledRenderable);
-      sortRenderQueueByDistance(renderQueue->begin(), firstOpaqueRenderable);
-
-      if (firstCulledRenderable - firstOpaqueRenderable) {
-        DEBUG("Rendering opaque renderables");
-        renderDefault(firstOpaqueRenderable, firstCulledRenderable, true);
+      mRenderList.select(i, mOpaqueSelection, mTranslucence ? &mTranslucentSelection : NULL);
+      if (!mOpaqueSelection.empty()) {
+        DEBUG("Rendering opaque renderables of queue " << i);
+        renderDefault(mOpaqueSelection, true);
       }
 
-      if (firstOpaqueRenderable - renderQueue->begin()) {
-        DEBUG("Rendering translucent renderables");
-        renderTranslucent(renderQueue->begin(), firstOpaqueRenderable, true);
+      if (mTranslucence && !mTranslucentSelection.empty()) {
+        DEBUG("Rendering translucent renderables of queue " << i);
+        RenderList::sortByDistance(mTranslucentSelection, mCurrentViewport->camera()->view());
+        renderTranslucent(mTranslucentSelection, true);
       }
     }
     mCurrentViewport->applyAntiAliasing();
@@ -589,28 +575,6 @@ namespace wren {
     mIsFogDirty = false;
   }
 
-  Scene::RenderQueueIterator Scene::partitionByVisibility(RenderQueueIterator first, RenderQueueIterator last) {
-    return std::partition(
-      first, last, [this](const Renderable *r) -> bool { return mCurrentViewport->visibilityMask() & r->visibilityFlags(); });
-  }
-
-  Scene::RenderQueueIterator Scene::partitionByViewability(RenderQueueIterator first, RenderQueueIterator last) {
-    return std::partition(first, last, [this](Renderable *r) -> bool {
-      return !r->sceneCulling() || mCurrentViewport->camera()->isAabbVisible(r->aabb());
-    });
-  }
-
-  Scene::RenderQueueIterator Scene::partitionByTranslucency(RenderQueueIterator first, RenderQueueIterator last) {
-    return std::partition(first, last, [](const Renderable *r) -> bool { return r->isTranslucent(); });
-  }
-
-  Scene::RenderQueueIterator Scene::partitionByUseMaterial(RenderQueueIterator first, RenderQueueIterator last) {
-    std::string useMaterial(Renderable::useMaterial());
-
-    return std::partition(first, last,
-                          [&useMaterial](const Renderable *r) -> bool { return r->optionalMaterial(useMaterial); });
-  }
-
   Scene::RenderQueueIterator Scene::partitionByStencilProgram(RenderQueueIterator first, RenderQueueIterator last) {
     return std::partition(first, last,
                           [](const Renderable *r) -> bool { return r->effectiveMaterial()->stencilAmbientEmissiveProgram(); });
@@ -627,24 +591,7 @@ namespace wren {
     });
   }
 
-  void Scene::sortRenderQueueByState(RenderQueueIterator first, RenderQueueIterator last) {
-    std::sort(first, last, [](const Renderable *a, const Renderable *b) -> bool { return a->sortingId() > b->sortingId(); });
-  }
-
-  void Scene::sortRenderQueueByDistance(RenderQueueIterator first, RenderQueueIterator last) const {
-    for (auto it = first; it < last; ++it)
-      (*it)->recomputeBoundingSphereInViewSpace(mCurrentViewport->camera()->view());
-
-    std::sort(first, last, [](const Renderable *a, const Renderable *b) -> bool {
-      const float aDistance =
-        a->isInViewSpace() ? fabs(a->parent()->position()[2]) : glm::length2(a->boundingSphereInViewSpace().mCenter);
-      const float bDistance =
-        b->isInViewSpace() ? fabs(b->parent()->position()[2]) : glm::length2(b->boundingSphereInViewSpace().mCenter);
-      return aDistance > bDistance;
-    });
-  }
-
-  void Scene::renderDefault(RenderQueueIterator first, RenderQueueIterator last, bool disableDepthTest) {
+  void Scene::renderDefault(const RenderList::Selection &selection, bool disableDepthTest) {
     glstate::setBlend(false);
     glstate::setDepthClamp(false);
     glstate::setDepthMask(true);
@@ -654,12 +601,7 @@ namespace wren {
     glstate::setCullFace(true);
     glstate::setColorMask(true, true, true, true);
 
-    for (auto it = first; it < last; ++it) {
-      assert((*it)->defaultMaterial());
-
-      (*it)->effectiveMaterial()->setEffectiveProgram(Material::MATERIAL_PROGRAM_DEFAULT);
-      (*it)->render();
-    }
+    mRenderList.render(selection, !disableDepthTest && !Renderable::useMaterial());
   }
 
   static bool affectedByLight(Renderable *renderable, LightNode *light) {
@@ -879,7 +821,7 @@ namespace wren {
     }
   }
 
-  void Scene::renderTranslucent(RenderQueueIterator first, RenderQueueIterator last, bool disableDepthTest) {
+  void Scene::renderTranslucent(const RenderList::Selection &selection, bool disableDepthTest) {
     glstate::setBlend(true);
     glstate::setBlendEquation(GL_FUNC_ADD);
     glstate::setBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -891,13 +833,7 @@ namespace wren {
     glstate::setCullFace(true);
     glstate::setColorMask(true, true, true, true);
 
-    for (auto it = first; it < last; ++it) {
-      if (!(*it)->effectiveMaterial())
-        continue;
-
-      (*it)->effectiveMaterial()->setEffectiveProgram(Material::MATERIAL_PROGRAM_DEFAULT);
-      (*it)->render();
-    }
+    mRenderList.render(selection);
   }
 
 }  // namespace wren

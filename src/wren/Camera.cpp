@@ -16,6 +16,7 @@
 
 #include "Debug.hpp"
 #include "GlState.hpp"
+#include "Scene.hpp"
 #include "Transform.hpp"
 #include "UniformBuffer.hpp"
 
@@ -61,10 +62,13 @@ namespace wren {
   }
 
   void Camera::updateFromParent() {
-    if (mParent->isMatrixDirty()) {
-      TransformNode::updateFromParent();
+    Scene::instance()->enqueueCamera(this);
+    updateViewFromParent();
+  }
+
+  void Camera::updateViewFromParent() {
+    if (mParent->isMatrixDirty())
       mIsViewDirty = true;
-    }
   }
 
   void Camera::update() const {

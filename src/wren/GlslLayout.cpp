@@ -22,6 +22,7 @@ namespace wren {
     const unsigned int gLocationTexCoords = 2;
     const unsigned int gLocationColors = 3;
     const unsigned int gLocationUnwrappedTexCoords = 4;
+    const unsigned int gLocationInstance = 5;
 
     const std::vector<const char *> gUniformNames = {
       "inputTextures[0]",  "inputTextures[1]", "inputTextures[2]", "inputTextures[3]", "inputTextures[4]",  "inputTextures[5]",

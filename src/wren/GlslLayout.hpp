@@ -140,6 +140,7 @@ namespace wren {
     extern const unsigned int gLocationTexCoords;
     extern const unsigned int gLocationColors;
     extern const unsigned int gLocationUnwrappedTexCoords;
+    extern const unsigned int gLocationInstance;  // see RenderList
 
     extern const std::vector<const char *> gUniformNames;
     extern const std::vector<const char *> gUniformBufferNames;

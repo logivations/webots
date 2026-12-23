@@ -17,6 +17,7 @@
 
 #include "Cache.hpp"
 #include "Constants.hpp"
+#include "Node.hpp"
 #include "Texture.hpp"
 
 #include <unordered_map>
@@ -50,27 +51,27 @@ namespace wren {
     virtual void setTexture(Texture *texture, size_t index);
     void setTextureWrapS(WrTextureWrapMode mode, size_t index) {
       assert(index < mTextures.size());
-      mTextures[index].second.mWrapS = mode;
+      change(mTextures[index].second.mWrapS, mode);
     }
 
     void setTextureWrapT(WrTextureWrapMode mode, size_t index) {
       assert(index < mTextures.size());
-      mTextures[index].second.mWrapT = mode;
+      change(mTextures[index].second.mWrapT, mode);
     }
 
     void setTextureAnisotropy(float anisotropy, size_t index) {
       assert(index < mTextures.size());
-      mTextures[index].second.mAnisotropy = anisotropy;
+      change(mTextures[index].second.mAnisotropy, anisotropy);
     }
 
     void enableTextureInterpolation(bool enable, size_t index) {
       assert(index < mTextures.size());
-      mTextures[index].second.mIsInterpolationEnabled = enable;
+      change(mTextures[index].second.mIsInterpolationEnabled, enable);
     }
 
     void enableTextureMipMaps(bool enable, size_t index) {
       assert(index < mTextures.size());
-      mTextures[index].second.mAreMipMapsEnabled = enable;
+      change(mTextures[index].second.mAreMipMapsEnabled, enable);
     }
 
     WrMaterial *materialStructure() const { return mMaterialStructure; }
@@ -79,17 +80,17 @@ namespace wren {
     bool hasPremultipliedAlpha() const { return mHasPremultipliedAlpha; }
 
     virtual void setTextureCubeMap(TextureCubeMap *texture, size_t index);
-    void setTextureCubeMapWrapR(WrTextureWrapMode mode, int index) { mTextureCubes[index].second.mWrapR = mode; }
-    void setTextureCubeMapWrapS(WrTextureWrapMode mode, int index) { mTextureCubes[index].second.mWrapS = mode; }
-    void setTextureCubeMapWrapT(WrTextureWrapMode mode, int index) { mTextureCubes[index].second.mWrapT = mode; }
-    void setTextureCubeMapAnisotropy(float anisotropy, int index) { mTextureCubes[index].second.mAnisotropy = anisotropy; }
+    void setTextureCubeMapWrapR(WrTextureWrapMode mode, int index) { change(mTextureCubes[index].second.mWrapR, mode); }
+    void setTextureCubeMapWrapS(WrTextureWrapMode mode, int index) { change(mTextureCubes[index].second.mWrapS, mode); }
+    void setTextureCubeMapWrapT(WrTextureWrapMode mode, int index) { change(mTextureCubes[index].second.mWrapT, mode); }
+    void setTextureCubeMapAnisotropy(float anisotropy, int index) { change(mTextureCubes[index].second.mAnisotropy, anisotropy); }
     void enableTextureCubeMapInterpolation(bool enable, int index) {
-      mTextureCubes[index].second.mIsInterpolationEnabled = enable;
+      change(mTextureCubes[index].second.mIsInterpolationEnabled, enable);
     }
-    void enableTextureCubeMapMipMaps(bool enable, int index) { mTextureCubes[index].second.mAreMipMapsEnabled = enable; }
+    void enableTextureCubeMapMipMaps(bool enable, int index) { change(mTextureCubes[index].second.mAreMipMapsEnabled, enable); }
 
     void setTextureTransform(TextureTransform *transform);
-    void setDefaultProgram(ShaderProgram *program) { mDefaultProgram = program; }
+    void setDefaultProgram(ShaderProgram *program) { change(mDefaultProgram, program); }
     void setStencilAmbientEmissiveProgram(ShaderProgram *program) { mStencilAmbientEmissiveProgram = program; }
     void setStencilDiffuseSpecularProgram(ShaderProgram *program) { mStencilDiffuseSpecularProgram = program; }
     void setEffectiveProgram(MaterialProgram program) {
@@ -111,6 +112,7 @@ namespace wren {
     }
 
     virtual void setColorPerVertex(bool enabled) {}
+    virtual bool isColorPerVertex() const { return false; }
 
     ShaderProgram *defaultProgram() const { return mDefaultProgram; }
     ShaderProgram *stencilAmbientEmissiveProgram() const { return mStencilAmbientEmissiveProgram; }
@@ -150,8 +152,24 @@ namespace wren {
     void removeDeletedTexture(const Texture *texture);
     virtual void bind(bool bindProgram = true) const = 0;
     virtual size_t sortingId() const = 0;
+    // Appends all that bind() depends on when rendering with the default program: materials with the same state can be used in
+    // place of each other. The parameters are left out if the program reads them from the buffer of the RenderList.
+    void appendState(std::vector<size_t> &state) const;
+    // Identifies the parameters and the texture transform, for materials with writeParameters()
+    virtual const void *parameters() const = 0;
+    virtual const float *parameterValues(size_t &count) const = 0;
+    const TextureTransform *textureTransform() const { return mTextureTransform; }
+    // Called when the parameters or the matrix of the texture transform changed
+    void notifyParametersChanged();
 
   protected:
+    template<class T> static void change(T &member, const T &value) {
+      if (member == value)
+        return;
+      member = value;
+      Node::notifySceneChange();
+    }
+
     Material();
     virtual ~Material();
 

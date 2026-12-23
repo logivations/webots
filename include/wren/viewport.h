@@ -40,6 +40,8 @@ void wr_viewport_set_pixel_ratio(WrViewport *viewport, double ratio);
 void wr_viewport_set_camera(WrViewport *viewport, WrCamera *camera);
 void wr_viewport_set_frame_buffer(WrViewport *viewport, WrFrameBuffer *frame_buffer);
 
+/* Multisample anti-aliasing, for viewports with a frame buffer with textures */
+void wr_viewport_set_sample_count(WrViewport *viewport, int sample_count);
 void wr_viewport_enable_shadows(WrViewport *viewport, bool enable);
 void wr_viewport_enable_skybox(WrViewport *viewport, bool enable);
 /* Allows or not the viewport to modify the camera aspect ratio when its size changes */

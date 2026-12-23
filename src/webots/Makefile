@@ -565,6 +565,7 @@ OTHER_SOURCES = \
   WbWheelEvent.cpp \
   WbWrenAbstractPostProcessingEffect.cpp \
   WbWrenBloom.cpp \
+  WbWrenCameraLook.cpp \
   WbWrenColorNoise.cpp \
   WbWrenDepthOfField.cpp \
   WbWrenGtao.cpp \

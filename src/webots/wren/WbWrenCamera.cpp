@@ -35,7 +35,6 @@
 #include "WbWrenRangeQuantization.hpp"
 #include "WbWrenRenderingContext.hpp"
 #include "WbWrenShaders.hpp"
-#include "WbWrenSmaa.hpp"
 
 #include <wren/camera.h>
 #include <wren/frame_buffer.h>
@@ -54,6 +53,7 @@
 
 #define DOF_FAR_BLUR_CUTOFF 1.5f
 #define DOF_BLUR_TEXTURE_RESOLUTION 320.0f
+#define ANTI_ALIASING_SAMPLE_COUNT 4
 
 WbWrenCamera::WbWrenCamera(WrTransform *node, int width, int height, float nearValue, float minRange, float maxRange, float fov,
                            char type, bool hasAntiAliasing, const QString &projection) :
@@ -96,6 +96,7 @@ WbWrenCamera::WbWrenCamera(WrTransform *node, int width, int height, float nearV
 
   for (int i = 0; i < CAMERA_ORIENTATION_COUNT; ++i) {
     mWrenBloom[i] = new WbWrenBloom();
+    mWrenCameraLook[i] = new WbWrenCameraLook();
     mWrenColorNoise[i] = new WbWrenColorNoise();
     mWrenDepthOfField[i] = new WbWrenDepthOfField();
     mWrenGtao[i] = new WbWrenGtao();
@@ -105,7 +106,6 @@ WbWrenCamera::WbWrenCamera(WrTransform *node, int width, int height, float nearV
     mWrenLensDistortion[i] = new WbWrenLensDistortion();
     mWrenRangeNoise[i] = new WbWrenRangeNoise();
     mWrenRangeQuantization[i] = new WbWrenRangeQuantization();
-    mWrenSmaa[i] = new WbWrenSmaa();
   }
 
   init();
@@ -116,6 +116,7 @@ WbWrenCamera::~WbWrenCamera() {
 
   for (int i = 0; i < CAMERA_ORIENTATION_COUNT; ++i) {
     delete mWrenBloom[i];
+    delete mWrenCameraLook[i];
     delete mWrenColorNoise[i];
     delete mWrenDepthOfField[i];
     delete mWrenGtao[i];
@@ -125,7 +126,6 @@ WbWrenCamera::~WbWrenCamera() {
     delete mWrenLensDistortion[i];
     delete mWrenRangeNoise[i];
     delete mWrenRangeQuantization[i];
-    delete mWrenSmaa[i];
   }
 }
 
@@ -268,6 +268,19 @@ void WbWrenCamera::setRadialLensDistortionCoefficients(const WbVector2 &coeffici
 
 void WbWrenCamera::setTangentialLensDistortionCoefficients(const WbVector2 &coefficients) {
   mLensDistortionTangentialCoeffs = coefficients;
+}
+
+void WbWrenCamera::setLook(const WbCameraLook &look) {
+  if (!mIsColor)
+    return;
+
+  const bool hasStatusChanged = mLook.isNeutral() != look.isNeutral();
+
+  mLook = look;
+  if (hasStatusChanged) {
+    cleanup();
+    init();
+  }
 }
 
 void WbWrenCamera::setColorNoise(float colorNoise) {
@@ -637,6 +650,7 @@ void WbWrenCamera::cleanup() {
   for (int i = 0; i < CAMERA_ORIENTATION_COUNT; ++i) {
     if (mIsCameraActive[i]) {
       mWrenBloom[i]->detachFromViewport();
+      mWrenCameraLook[i]->detachFromViewport();
       mWrenColorNoise[i]->detachFromViewport();
       mWrenDepthOfField[i]->detachFromViewport();
       mWrenGtao[i]->detachFromViewport();
@@ -646,7 +660,6 @@ void WbWrenCamera::cleanup() {
       mWrenLensDistortion[i]->detachFromViewport();
       mWrenRangeNoise[i]->detachFromViewport();
       mWrenRangeQuantization[i]->detachFromViewport();
-      mWrenSmaa[i]->detachFromViewport();
 
       wr_node_delete(WR_NODE(mCamera[i]));
       wr_viewport_delete(mCameraViewport[i]);
@@ -841,7 +854,10 @@ void WbWrenCamera::setupCameraPostProcessing(int index) {
 
   // anti-aliasing
   if (mAntiAliasing && mType == 'c')
-    mWrenSmaa[index]->setup(mCameraViewport[index]);
+    wr_viewport_set_sample_count(mCameraViewport[index], ANTI_ALIASING_SAMPLE_COUNT);
+
+  if (!mLook.isNeutral() && mType == 'c')
+    mWrenCameraLook[index]->setup(mCameraViewport[index]);
 
   // color noise
   if (mColorNoiseIntensity > 0.0f && mType == 'c')
@@ -941,6 +957,9 @@ void WbWrenCamera::updatePostProcessingParameters(int index) {
     mWrenMotionBlur[index]->setFirstRender(mFirstRenderingCall);
     mWrenMotionBlur[index]->setIntensity(mMotionBlurIntensity);
   }
+
+  if (mWrenCameraLook[index]->hasBeenSetup())
+    mWrenCameraLook[index]->setLook(mLook, WbSimulationState::instance()->time());
 
   if (mColorNoiseIntensity > 0.0f) {
     float time = WbSimulationState::instance()->time();

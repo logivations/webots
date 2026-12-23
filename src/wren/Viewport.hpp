@@ -25,6 +25,7 @@ namespace wren {
   class FrameBuffer;
   class Overlay;
   class TextureRtt;
+  class MultisampleTarget;
   class PostProcessingEffect;
 
   // A Viewport is defined by its width and height, the Camera it uses for rendering and
@@ -67,8 +68,12 @@ namespace wren {
     FrameBuffer *frameBuffer() const { return mFrameBuffer; }
     bool isSkyboxEnabled() const { return mIsSkyboxEnabled; }
 
+    // Draws with several samples per pixel (0 or 1: no multisampling)
+    void setSampleCount(int sampleCount) { mSampleCount = sampleCount; }
+
     void updateUniforms() const;
-    void bind() const;
+    void bind();
+    void resolveMultisampling();
     void clear() const;
     void finishRender() const;
     void applyPostProcessing();
@@ -102,6 +107,9 @@ namespace wren {
     std::vector<PostProcessingEffect *> mPostProcessingEffects;
     PostProcessingEffect *mAmbientOcclusionEffect;
     PostProcessingEffect *mAntiAliasingEffect;
+
+    int mSampleCount;
+    MultisampleTarget *mMultisampleTarget;  // while the scene is drawn to it
   };
 
 }  // namespace wren

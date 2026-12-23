@@ -18,6 +18,7 @@
 #include "Debug.hpp"
 #include "GlState.hpp"
 #include "Primitive.hpp"
+#include "RenderList.hpp"
 #include "VertexIndex.hpp"
 
 #include <wren/static_mesh.h>
@@ -1964,6 +1965,7 @@ namespace wren {
     --mCacheData->mNumUsers;
 
     if (!mCacheData->mNumUsers) {
+      RenderList::notifyMeshDeleted(mCacheData);
       if (mCacheData->mGlNameVertexArrayObject) {
         release();
         releaseShadowVolume();

@@ -64,6 +64,7 @@ namespace wren {
     void readData(float *coordData, float *normalData, float *texCoordData, unsigned int *indexData);
     int vertexCount() const;
     int indexCount() const;
+    const cache::MeshData *cacheData() const { return mCacheData; }
 
     void bind() override;
     void release() override;

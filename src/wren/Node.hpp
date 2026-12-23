@@ -34,14 +34,17 @@ namespace wren {
     virtual void setParent(Transform *parent) {
       mParent = parent;
       ++cShadowCasterChangeCount;
+      ++cSceneChangeCount;
       mIsAabbDirty = mIsBoundingSphereDirty = true;
     }
 
     void setVisible(bool isVisible) {
       if (!mIsVisible && isVisible)
         setMatrixDirty();
-      if (mIsVisible != isVisible)
+      if (mIsVisible != isVisible) {
         ++cShadowCasterChangeCount;
+        ++cSceneChangeCount;
+      }
 
       mIsVisible = isVisible;
     }
@@ -60,8 +63,13 @@ namespace wren {
     // comparison of all the shadow casters
     static unsigned long shadowCasterChangeCount() { return cShadowCasterChangeCount; }
 
+    // Changes with everything a RenderList depends on, except for transforms: it is filled again afterwards
+    static unsigned long sceneChangeCount() { return cSceneChangeCount; }
+    static void notifySceneChange() { ++cSceneChangeCount; }
+
   protected:
     static unsigned long cShadowCasterChangeCount;
+    static unsigned long cSceneChangeCount;
 
     Node();
     explicit Node(Node *source);

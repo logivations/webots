@@ -217,7 +217,8 @@ namespace wren {
     }
 
     void setup();
-    void apply();
+    // The result is not copied to the CPU if more is drawn to the frame buffer, see Viewport::finishRender
+    void apply(bool isResultFinal = true);
 
     void printPasses() const;
 
@@ -225,7 +226,7 @@ namespace wren {
     PostProcessingEffect();
     ~PostProcessingEffect();
 
-    void renderToResultFrameBuffer();
+    void renderToResultFrameBuffer(bool isResultFinal);
 
     std::vector<Pass *> mPasses;
     ShaderProgram *mResultProgram;

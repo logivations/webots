@@ -49,10 +49,13 @@ namespace wren {
     void setAllParameters(const glm::vec3 &ambient, const glm::vec3 &diffuse, const glm::vec3 &specular,
                           const glm::vec3 &emissive, float shininess, float transparency);
 
-    void setColorPerVertex(bool enabled) override { mColorPerVertex = enabled; }
+    void setColorPerVertex(bool enabled) override { change(mColorPerVertex, enabled); }
+    bool isColorPerVertex() const override { return mColorPerVertex; }
 
     void bind(bool bindProgram = true) const override;
     size_t sortingId() const override;
+    const void *parameters() const override;
+    const float *parameterValues(size_t &count) const override;
     void updateTranslucency() override;
 
   private:

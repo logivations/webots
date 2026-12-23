@@ -60,6 +60,7 @@ enum SHADER {
   SHADER_BLOOM_BLEND,
   SHADER_BOUNDING_VOLUME,
   SHADER_BRIGHT_PASS,
+  SHADER_CAMERA_LOOK,
   SHADER_COLOR_NOISE,
   SHADER_COORDINATE_SYSTEM,
   SHADER_DEFAULT,
@@ -181,6 +182,26 @@ WrShaderProgram *WbWrenShaders::boundingVolumeShader() {
   }
 
   return gShaders[SHADER_BOUNDING_VOLUME];
+}
+
+WrShaderProgram *WbWrenShaders::cameraLookShader() {
+  if (!gShaders[SHADER_CAMERA_LOOK]) {
+    WrShaderProgram *shader = wr_shader_program_new();
+    gShaders[SHADER_CAMERA_LOOK] = shader;
+
+    wr_shader_program_use_uniform(shader, WR_GLSL_LAYOUT_UNIFORM_TEXTURE0);
+
+    const float zeros[2] = {0.0f, 0.0f};
+    for (const char *name : {"tone", "optics", "grain"})
+      wr_shader_program_create_custom_uniform(shader, name, WR_SHADER_PROGRAM_UNIFORM_TYPE_VEC2F,
+                                              reinterpret_cast<const char *>(zeros));
+    wr_shader_program_create_custom_uniform(shader, "cameraId", WR_SHADER_PROGRAM_UNIFORM_TYPE_FLOAT,
+                                            reinterpret_cast<const char *>(zeros));
+
+    ::buildShader(shader, QFileInfo("gl:shaders/pass_through.vert"), QFileInfo("gl:shaders/camera_look.frag"));
+  }
+
+  return gShaders[SHADER_CAMERA_LOOK];
 }
 
 WrShaderProgram *WbWrenShaders::colorNoiseShader() {

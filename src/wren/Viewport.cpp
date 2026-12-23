@@ -18,6 +18,7 @@
 #include "Debug.hpp"
 #include "FrameBuffer.hpp"
 #include "GlState.hpp"
+#include "MultisampleTarget.hpp"
 #include "Overlay.hpp"
 #include "PostProcessingEffect.hpp"
 #include "TextureRtt.hpp"
@@ -132,18 +133,30 @@ namespace wren {
     mCamera->updateUniforms();
   }
 
-  void Viewport::bind() const {
+  void Viewport::bind() {
     DEBUG("Viewport::bind, this=" << this);
 
     assert(mFrameBuffer);
 
-    mFrameBuffer->bind();
+    mMultisampleTarget =
+      mSampleCount > 1 && mPolygonMode == WR_VIEWPORT_POLYGON_MODE_FILL ? MultisampleTarget::get(mFrameBuffer, mSampleCount) : NULL;
+    if (mMultisampleTarget)
+      mMultisampleTarget->bind();
+    else
+      mFrameBuffer->bind();
 
     glViewport(0, 0, width(), height());
 
     if (mCamera->flipY())
       glstate::setFrontFace(GL_CW);
     glstate::setPolygonMode(mPolygonMode);
+  }
+
+  void Viewport::resolveMultisampling() {
+    if (!mMultisampleTarget)
+      return;
+    mMultisampleTarget->resolve(mFrameBuffer, mAmbientOcclusionEffect);
+    mMultisampleTarget = NULL;
   }
 
   void Viewport::clear() const {
@@ -181,11 +194,14 @@ namespace wren {
       }
 
       for (size_t i = 0; i < mPostProcessingEffects.size(); ++i)
-        mPostProcessingEffects[i]->apply();
+        mPostProcessingEffects[i]->apply(false);
     }
   }
 
   void Viewport::applyAmbientOcclusion() {
+    if (mAmbientOcclusionEffect)
+      resolveMultisampling();
+
     if (mPolygonMode != WR_VIEWPORT_POLYGON_MODE_FILL)
       return;
 
@@ -199,7 +215,7 @@ namespace wren {
         mAmbientOcclusionEffect->firstPass()->setInputTexture(0, mFrameBuffer->outputTexture(0));
       }
 
-      mAmbientOcclusionEffect->apply();
+      mAmbientOcclusionEffect->apply(false);
     }
 
     if (mCamera->flipY())
@@ -217,7 +233,7 @@ namespace wren {
         mAntiAliasingEffect->firstPass()->setInputTexture(0, mFrameBuffer->outputTexture(0));
       }
 
-      mAntiAliasingEffect->apply();
+      mAntiAliasingEffect->apply(false);
     }
   }
 
@@ -263,7 +279,9 @@ namespace wren {
     mAreShadowsEnabled(true),
     mIsSkyboxEnabled(true),
     mAmbientOcclusionEffect(NULL),
-    mAntiAliasingEffect(NULL) {
+    mAntiAliasingEffect(NULL),
+    mSampleCount(0),
+    mMultisampleTarget(NULL) {
   }
 
   Viewport::~Viewport() {
@@ -316,6 +334,10 @@ void wr_viewport_set_camera(WrViewport *viewport, WrCamera *camera) {
 
 void wr_viewport_set_frame_buffer(WrViewport *viewport, WrFrameBuffer *frame_buffer) {
   reinterpret_cast<wren::Viewport *>(viewport)->setFrameBuffer(reinterpret_cast<wren::FrameBuffer *>(frame_buffer));
+}
+
+void wr_viewport_set_sample_count(WrViewport *viewport, int sample_count) {
+  reinterpret_cast<wren::Viewport *>(viewport)->setSampleCount(sample_count);
 }
 
 void wr_viewport_enable_shadows(WrViewport *viewport, bool enable) {
