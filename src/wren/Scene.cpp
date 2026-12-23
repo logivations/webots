@@ -492,7 +492,11 @@ namespace wren {
     if (mTranslucence && !mTranslucentSelection.empty()) {
       DEBUG("Rendering translucent renderables");
       RenderList::sortByDistance(mTranslucentSelection, mCurrentViewport->camera()->view());
+      // A sample may be nearer than the center of the pixel: markings on the floor would disappear in it
+      if (mCurrentViewport->hasSampleDepth())
+        glstate::setPolygonOffset(true, -1.0f, -1.0f);
       renderTranslucent(mTranslucentSelection);
+      glstate::setPolygonOffset(false, 0.0f, 0.0f);
     }
 
     // Draw bounding volumes if enabled

@@ -74,6 +74,7 @@ namespace wren {
     void updateUniforms() const;
     void bind();
     void resolveMultisampling();
+    bool hasSampleDepth() const { return mHasSampleDepth; }
     void clear() const;
     void finishRender() const;
     void applyPostProcessing();
@@ -110,6 +111,7 @@ namespace wren {
 
     int mSampleCount;
     MultisampleTarget *mMultisampleTarget;  // while the scene is drawn to it
+    bool mHasSampleDepth;                   // the depth buffer has the depth of one of the samples of each pixel
   };
 
 }  // namespace wren

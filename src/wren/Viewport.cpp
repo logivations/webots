@@ -140,6 +140,7 @@ namespace wren {
 
     mMultisampleTarget =
       mSampleCount > 1 && mPolygonMode == WR_VIEWPORT_POLYGON_MODE_FILL ? MultisampleTarget::get(mFrameBuffer, mSampleCount) : NULL;
+    mHasSampleDepth = false;
     if (mMultisampleTarget)
       mMultisampleTarget->bind();
     else
@@ -157,6 +158,7 @@ namespace wren {
       return;
     mMultisampleTarget->resolve(mFrameBuffer, mAmbientOcclusionEffect);
     mMultisampleTarget = NULL;
+    mHasSampleDepth = true;
   }
 
   void Viewport::clear() const {
@@ -281,7 +283,8 @@ namespace wren {
     mAmbientOcclusionEffect(NULL),
     mAntiAliasingEffect(NULL),
     mSampleCount(0),
-    mMultisampleTarget(NULL) {
+    mMultisampleTarget(NULL),
+    mHasSampleDepth(false) {
   }
 
   Viewport::~Viewport() {

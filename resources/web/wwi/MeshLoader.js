@@ -22,6 +22,19 @@ export default class MeshLoader {
     if (typeof prefix !== 'undefined' && !url.startsWith('http'))
       url = prefix + worldsPath + url;
 
+    // The robots of a kind share their meshes: load and convert each file only once
+    if (typeof MeshLoader.meshes === 'undefined')
+      MeshLoader.meshes = new Map();
+    if (!MeshLoader.meshes.has(url)) {
+      const mesh = this.#loadFile(url, prefix);
+      mesh.then(content => { if (typeof content === 'undefined') MeshLoader.meshes.delete(url); },
+        () => MeshLoader.meshes.delete(url));
+      MeshLoader.meshes.set(url, mesh);
+    }
+    return MeshLoader.meshes.get(url);
+  }
+
+  static #loadFile(url, prefix) {
     const urls = [url];
 
     if (typeof MeshLoader.assimpjs === 'undefined')
