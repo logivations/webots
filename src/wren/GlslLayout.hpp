@@ -122,6 +122,9 @@ namespace wren {
       glm::mat4 mView;
       glm::mat4 mProjection;
       glm::mat4 mInfiniteProjection;
+      glm::vec4 mFloor;       // plane of the floor in view space
+      glm::vec4 mReflection;  // x: 0: none, 1: drawing the mirrored scene, 2: floor reflects, y: focal length in pixels,
+                              // zw: 1 / size of the viewport
     };
 
     // Shadow map of a directional light, see ShadowMap.hpp. The axes are in view space.

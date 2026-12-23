@@ -81,6 +81,9 @@ namespace wren {
     void applyAntiAliasing();
     void drawOverlays();
 
+    void enableFloorReflections(bool enable) { mAreFloorReflectionsEnabled = enable; }
+    bool areFloorReflectionsEnabled() const { return mAreFloorReflectionsEnabled; }
+
   private:
     Viewport();
     ~Viewport();
@@ -108,6 +111,7 @@ namespace wren {
     PostProcessingEffect *mAmbientOcclusionEffect;
     PostProcessingEffect *mAntiAliasingEffect;
 
+    bool mAreFloorReflectionsEnabled;
     int mSampleCount;
     MultisampleTarget *mMultisampleTarget;  // while the scene is drawn to it
   };

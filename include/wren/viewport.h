@@ -40,6 +40,8 @@ void wr_viewport_set_pixel_ratio(WrViewport *viewport, double ratio);
 void wr_viewport_set_camera(WrViewport *viewport, WrCamera *camera);
 void wr_viewport_set_frame_buffer(WrViewport *viewport, WrFrameBuffer *frame_buffer);
 
+/* PBR materials on the floor (z = 0) mirror the scene, blurred by their roughness */
+void wr_viewport_enable_floor_reflections(WrViewport *viewport, bool enable);
 /* Multisample anti-aliasing, for viewports with a frame buffer with textures */
 void wr_viewport_set_sample_count(WrViewport *viewport, int sample_count);
 void wr_viewport_enable_shadows(WrViewport *viewport, bool enable);

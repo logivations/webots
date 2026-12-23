@@ -31,6 +31,7 @@ Camera {
   field    SFFloat                                        ambientOcclusionRadius 0            # radius of ambient occlusion for this camera
   field    SFFloat                                        bloomThreshold         -1.0         # threshold of above which pixels bloom for this camera
   field    SFFloat                                        motionBlur             0.0          # response time of the image in milliseconds
+  field    SFBool                                         floorReflections       FALSE        # the floor (z = 0) mirrors the scene, blurred by its roughness
   field    SFFloat                                        toneGamma              1.0          # contrast of the image: pixel values are raised to this power
   field    SFFloat                                        toneGain               1.0          # factor of the pixel values after toneGamma
   field    SFFloat                                        blur                   0.0          # blur of the lens: standard deviation in pixels

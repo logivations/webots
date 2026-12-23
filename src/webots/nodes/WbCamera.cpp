@@ -109,6 +109,7 @@ void WbCamera::init() {
   mLensFlare = findSFNode("lensFlare");
   mFar = findSFDouble("far");
   mExposure = findSFDouble("exposure");
+  mFloorReflections = findSFBool("floorReflections");
   mToneGamma = findSFDouble("toneGamma");
   mToneGain = findSFDouble("toneGain");
   mBlur = findSFDouble("blur");
@@ -203,6 +204,7 @@ void WbCamera::preFinalize() {
   updateFar();
   updateExposure();
   updateLook();
+  updateFloorReflections();
   updateBloomThreshold();
   updateAmbientOcclusionRadius();
 }
@@ -228,6 +230,7 @@ void WbCamera::postFinalize() {
   connect(mNear, &WbSFDouble::changed, this, &WbCamera::updateNear);
   connect(mFar, &WbSFDouble::changed, this, &WbCamera::updateFar);
   connect(mExposure, &WbSFDouble::changed, this, &WbCamera::updateExposure);
+  connect(mFloorReflections, &WbSFBool::changed, this, &WbCamera::updateFloorReflections);
   for (const WbSFDouble *field : {mToneGamma, mToneGain, mBlur, mVignetting, mGrain})
     connect(field, &WbSFDouble::changed, this, &WbCamera::updateLook);
   connect(mAmbientOcclusionRadius, &WbSFDouble::changed, this, &WbCamera::updateAmbientOcclusionRadius);
@@ -931,6 +934,7 @@ void WbCamera::createWrenCamera() {
   applyFarToWren();
   updateExposure();
   updateLook();
+  updateFloorReflections();
   updateBloomThreshold();
   updateAmbientOcclusionRadius();
 
@@ -991,6 +995,7 @@ void WbCamera::setup() {
   updateNoiseMaskUrl();
   updateExposure();
   updateLook();
+  updateFloorReflections();
   updateAmbientOcclusionRadius();
   updateBloomThreshold();
   connect(mNoiseMaskUrl, &WbSFString::changed, this, &WbCamera::updateNoiseMaskUrl);
@@ -1189,6 +1194,11 @@ void WbCamera::updateExposure() {
 
   if (mWrenCamera)
     mWrenCamera->setExposure(mExposure->value());
+}
+
+void WbCamera::updateFloorReflections() {
+  if (mWrenCamera)
+    mWrenCamera->setFloorReflections(mFloorReflections->value());
 }
 
 void WbCamera::updateLook() {

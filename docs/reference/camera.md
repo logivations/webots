@@ -15,6 +15,7 @@ Camera {
   SFFloat  ambientOcclusionRadius 0        # [0, inf)
   SFFloat  bloomThreshold         -1.0     # [-1, inf)
   SFFloat  motionBlur             0.0      # [0, inf)
+  SFBool   floorReflections       FALSE    # {TRUE, FALSE}
   SFFloat  toneGamma              1.0      # (0, inf)
   SFFloat  toneGain               1.0      # [0, inf)
   SFFloat  blur                   0.0      # [0, inf)
@@ -98,6 +99,10 @@ The value of this field represents the response time of the camera pixels in mil
 Of course smaller the time step is, better the effect is.
 Note that this feature is computationally expensive and can considerably reduce the simulation speed.
 Furthermore, it is useless to set a value smaller than the camera time step as it would not have any visible effect.
+
+- If the `floorReflections` field is `TRUE`, [PBRAppearance](pbrappearance.md) materials on the floor (z = 0) mirror the scene.
+The rougher the floor and the farther the object is from it, the more blurred is the reflection; above a roughness of about 0.5 it is invisible.
+The scene is drawn a second time for this, with half of the resolution.
 
 - The `toneGamma`, `toneGain`, `blur`, `vignetting` and `grain` fields make the image resemble the one of a real camera.
 They are applied on the graphics card and cost much less than the same steps in a controller.

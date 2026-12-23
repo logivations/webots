@@ -81,6 +81,7 @@ private:
   WbSFNode *mLensFlare;
   WbSFDouble *mFar;
   WbSFDouble *mExposure;
+  WbSFBool *mFloorReflections;
   WbSFDouble *mToneGamma;
   WbSFDouble *mToneGain;
   WbSFDouble *mBlur;
@@ -148,6 +149,7 @@ private slots:
   void updateFar();
   void updateExposure();
   void updateLook();
+  void updateFloorReflections();
   void updateAmbientOcclusionRadius();
   void updateBloomThreshold();
   void updateNoiseMaskUrl();

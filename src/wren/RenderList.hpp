@@ -92,6 +92,7 @@ namespace wren {
 
     // Finds the objects seen by a camera
     void cull(const Camera *camera, int visibilityMask, bool useFrustum);
+    void cullBelow(float height);  // drops the objects which do not reach above a height
     // Lists the objects found by cull() sorted by render state, and optionally the translucent ones apart from the others
     void select(int drawingOrder, Selection &opaque, Selection *translucent) const;
     static void sortByDistance(Selection &selection, const glm::mat4 &view);

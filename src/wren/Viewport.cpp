@@ -280,6 +280,7 @@ namespace wren {
     mIsSkyboxEnabled(true),
     mAmbientOcclusionEffect(NULL),
     mAntiAliasingEffect(NULL),
+    mAreFloorReflectionsEnabled(false),
     mSampleCount(0),
     mMultisampleTarget(NULL) {
   }
@@ -334,6 +335,10 @@ void wr_viewport_set_camera(WrViewport *viewport, WrCamera *camera) {
 
 void wr_viewport_set_frame_buffer(WrViewport *viewport, WrFrameBuffer *frame_buffer) {
   reinterpret_cast<wren::Viewport *>(viewport)->setFrameBuffer(reinterpret_cast<wren::FrameBuffer *>(frame_buffer));
+}
+
+void wr_viewport_enable_floor_reflections(WrViewport *viewport, bool enable) {
+  reinterpret_cast<wren::Viewport *>(viewport)->enableFloorReflections(enable);
 }
 
 void wr_viewport_set_sample_count(WrViewport *viewport, int sample_count) {

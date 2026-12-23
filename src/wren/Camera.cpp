@@ -93,7 +93,9 @@ namespace wren {
     mFovy(glm::quarter_pi<float>()),
     mHalfHeight(0.5f),
     mFlipY(false),
+    mIsMirrored(false),
     mAabbDirty(false) {
+    mMatrices.mReflection = glm::vec4(0.0f);
     mNearAabb = computeAabb(TransformNode::position(), mNear);
   }
 
@@ -106,6 +108,9 @@ namespace wren {
     mRight = glm::cross(mForward, mUp);
 
     mMatrices.mView = glm::lookAt(position(), position() + mForward, mUp);
+    if (mIsMirrored)
+      mMatrices.mView = glm::scale(mMatrices.mView, glm::vec3(1.0f, 1.0f, -1.0f));
+    mMatrices.mFloor = glm::transpose(glm::inverse(mMatrices.mView)) * glm::vec4(0.0f, 0.0f, 1.0f, 0.0f);
 
     mIsViewDirty = false;
     mIsFrustumDirty = true;

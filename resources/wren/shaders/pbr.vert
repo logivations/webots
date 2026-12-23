@@ -50,6 +50,8 @@ layout(std140) uniform CameraTransforms {
   mat4 view;
   mat4 projection;
   mat4 infiniteProjection;
+  vec4 floorPlane;
+  vec4 reflection;
 }
 cameraTransforms;
 

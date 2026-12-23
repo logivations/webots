@@ -83,6 +83,7 @@ public:
   void setMaxRange(float maxRange);
   void setFieldOfView(float fov);
   void setLook(const WbCameraLook &look);
+  void setFloorReflections(bool enable);
   void setColorNoise(float colorNoise);
   void setRangeNoise(float rangeNoise);
   void setRangeResolution(float resolution);
@@ -188,6 +189,7 @@ private:
   const float *mInverseViewMatrix[CAMERA_ORIENTATION_COUNT];
 
   WbCameraLook mLook;
+  bool mAreFloorReflectionsEnabled;
   float mColorNoiseIntensity;
   float mRangeNoiseIntensity;
   float mDepthResolution;

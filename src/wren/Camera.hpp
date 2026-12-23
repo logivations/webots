@@ -114,6 +114,13 @@ namespace wren {
       return mMatrices.mProjection;
     }
 
+    // Mirrors the view at the floor (z = 0) to draw what it reflects
+    void setMirrored(bool isMirrored) {
+      mIsMirrored = isMirrored;
+      mIsViewDirty = true;
+    }
+    void setReflectionParameters(const glm::vec4 &parameters) const { mMatrices.mReflection = parameters; }
+
     const Frustum &frustum() const {
       update();
       return mFrustum;
@@ -180,6 +187,7 @@ namespace wren {
     float mHalfHeight;  // only used in orthographic projection mode
 
     bool mFlipY;  // render camera image upside down
+    bool mIsMirrored;
 
     primitive::Aabb mNearAabb;  // AABB containing camera and its near plane
     bool mAabbDirty;

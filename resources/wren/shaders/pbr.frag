@@ -121,6 +121,17 @@ layout(std140) uniform Fog {
 }
 fog;
 
+// Camera transforms for this frame
+layout(std140) uniform CameraTransforms {
+  mat4 view;
+  mat4 projection;
+  mat4 infiniteProjection;
+  vec4 floorPlane;  // in view space
+  vec4 reflection;  // x: 0: none, 1: drawing the mirrored scene, 2: floor reflects, y: focal length in pixels of the reflection,
+                    // zw: 1 / size of the viewport
+}
+cameraTransforms;
+
 // Shadow map of a directional light (ShadowMap.hpp), the axes are in view space
 layout(std140) uniform ShadowMap {
   mat4 viewToTexture;
@@ -199,6 +210,38 @@ float shadowVisibility(vec3 position, vec3 n) {
   return visibility / float(shadowFilterCount);
 }
 
+// The scene mirrored at the floor (FloorReflection.hpp), alpha 0: nothing there. And the height of what is seen there.
+uniform sampler2D floorReflection;
+uniform sampler2D floorReflectionHeight;
+const int reflectionFilterCount = 12;
+
+// Color mirrored by the floor (alpha: part covered by objects), more blurred the farther the object is from the floor
+vec4 mirroredColor(vec3 v, vec3 n, float alphaRoughness) {
+  vec2 center = gl_FragCoord.xy * cameraTransforms.reflection.zw;
+  vec2 texel = 1.0 / vec2(textureSize(floorReflection, 0));
+  float cosine = max(dot(n, v), 0.05);
+  float toFloor = length(fragmentPosition);
+  float rotation = 6.2831853 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+
+  // mean height of the objects around the mirrored ray, for the widest possible blur first
+  float widest = alphaRoughness * cameraTransforms.reflection.y;
+  float coverage = textureLod(floorReflection, center, log2(max(0.5 * widest, 1.0))).a;
+  if (coverage < 0.001)
+    return vec4(0.0);
+  float height = textureLod(floorReflectionHeight, center, log2(max(0.5 * widest, 1.0))).r / coverage;
+  float toObject = height / cosine;
+  float radius = widest * toObject / (toFloor + toObject);
+
+  // a flat view stretches the reflection towards the viewer
+  vec2 along = length(n.xy) > 0.001 ? normalize(n.xy) : vec2(0.0, 1.0);
+  mat2 axes = mat2(along * min(1.0 / cosine, 4.0), vec2(-along.y, along.x));
+  float lod = log2(max(1.2 * radius / sqrt(float(reflectionFilterCount)), 1.0));
+  vec4 color = vec4(0.0);
+  for (int i = 0; i < reflectionFilterCount; ++i)
+    color += textureLod(floorReflection, center + axes * shadowDiskPoint(i, reflectionFilterCount, rotation) * radius * texel, lod);
+  return color / float(reflectionFilterCount);
+}
+
 const float M_PI = 3.141592653589793;
 const float minRoughness = 0.04;
 
@@ -272,7 +315,7 @@ float microfacetDistribution(PBRInfo pbrInputs) {
   return roughnessSq / (M_PI * f * f);
 }
 
-vec3 getIBLContribution(PBRInfo pbrInputs, vec3 n, vec3 reflection) {
+vec3 getIBLContribution(PBRInfo pbrInputs, vec3 n, vec3 reflection, vec4 mirrored) {
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
   vec2 brdf = texture(inputTextures[5], vec2(pbrInputs.NdotV, pbrInputs.perceptualRoughness)).xy;
@@ -295,6 +338,7 @@ vec3 getIBLContribution(PBRInfo pbrInputs, vec3 n, vec3 reflection) {
   // scale ambient light contribution
   diffuse *= material.backgroundColorAndIblStrength.w;
   specular *= material.backgroundColorAndIblStrength.w;
+  specular = specular * (1.0 - mirrored.a) + mirrored.rgb * (pbrInputs.specularColor * brdf.x + brdf.y);
 
   return diffuse + specular;
 }
@@ -325,6 +369,10 @@ vec3 PBRpass(vec3 l, vec3 n, vec3 v, vec3 h, vec4 lightColorAndIntensity, float 
 }
 
 void main() {
+  float height = dot(cameraTransforms.floorPlane, vec4(fragmentPosition, 1.0));  // above the floor
+  if (cameraTransforms.reflection.x == 1.0 && height < 0.012)
+    discard;
+
   vec3 viewFragmentNormal = normalize(loadMaterial() ? -fragmentNormal : fragmentNormal);
   fragNormal = vec4(normalize(viewFragmentNormal), 1.0) * 0.5 + 0.5;
 
@@ -490,7 +538,10 @@ void main() {
   PBRInfo pbrInputs = PBRInfo(0.0, dot(viewFragmentNormal, v) - 0.001, 0.0, 0.0, 0.0, perceptualRoughness, metalness,
                               specularEnvironmentR0, specularEnvironmentR90, alphaRoughness, diffuseColor, specularColor);
 
-  vec3 ambientColor = getIBLContribution(pbrInputs, worldFragmentNormal, reflection);
+  vec4 mirrored = vec4(0.0);
+  if (cameraTransforms.reflection.x == 2.0 && abs(height) < 0.012 && dot(surfaceNormal, cameraTransforms.floorPlane.xyz) > 0.99)
+    mirrored = mirroredColor(v, viewFragmentNormal, alphaRoughness);
+  vec3 ambientColor = getIBLContribution(pbrInputs, worldFragmentNormal, reflection, mirrored);
 
   if (material.baseColorRoughnessMetalnessOcclusionMapFlags.w > 0.0) {
     float ao = texture(inputTextures[3], texUv).r;
@@ -508,6 +559,10 @@ void main() {
   color += emissive;
 
   fragColor = vec4(color.rgb, baseColor.a);
+  if (cameraTransforms.reflection.x == 1.0) {
+    fragColor.a = 1.0;
+    fragNormal = vec4(height);
+  }
 
   if (fog.mode.x > 0.0) {
     float fogDensity = fog.params.x;

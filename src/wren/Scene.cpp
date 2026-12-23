@@ -20,6 +20,7 @@
 #include "Constants.hpp"
 #include "ContainerUtils.hpp"
 #include "Debug.hpp"
+#include "FloorReflection.hpp"
 #include "DirectionalLight.hpp"
 #include "GlState.hpp"
 #include "GlUser.hpp"
@@ -253,6 +254,8 @@ namespace wren {
       mCurrentViewport = viewport;
 
       glstate::setDefaultState();
+      if (!Renderable::useMaterial() && mCurrentViewport->areFloorReflectionsEnabled())
+        renderFloorReflection(culling);
       mCurrentViewport->updateUniforms();
       if (!Renderable::useMaterial())
         updateShadowMap();  // binds its own framebuffer
@@ -290,6 +293,45 @@ namespace wren {
     }
 
     glstate::checkError();
+  }
+
+  void Scene::renderFloorReflection(bool culling) {
+    Camera *camera = mCurrentViewport->camera();
+    const glm::vec2 size(mCurrentViewport->width(), mCurrentViewport->height());
+    const FloorReflection *reflection = FloorReflection::get(size.x, size.y);
+    if (!reflection || camera->position().z <= 0.0f) {
+      camera->setReflectionParameters(glm::vec4(0.0f));
+      return;
+    }
+
+    const float focalLength = 0.5f * reflection->height() * std::fabs(camera->projection()[1][1]);
+    glm::vec4 parameters(1.0f, focalLength, 1.0f / size.x, 1.0f / size.y);
+    camera->setMirrored(true);
+    camera->setReflectionParameters(parameters);
+    mCurrentViewport->updateUniforms();
+    updateShadowMap();
+    LightNode::updateUniforms();
+
+    mRenderList.cull(camera, culling ? mCurrentViewport->visibilityMask() : ~0, culling);
+    mRenderList.cullBelow(0.02f);
+    mRenderList.select(WR_RENDERABLE_DRAWING_ORDER_MAIN, mOpaqueSelection, &mTranslucentSelection);
+
+    reflection->bind();
+    glstate::setPolygonMode(GL_FILL);
+    glstate::setFrontFace(camera->flipY() ? GL_CCW : GL_CW);  // the mirror turns the triangles around
+    glstate::setBlend(false);
+    glstate::setDepthClamp(false);
+    glstate::setDepthTest(true);
+    glstate::setDepthFunc(GL_LESS);
+    glstate::setStencilTest(false);
+    glstate::setCullFace(true);
+    mRenderList.render(mOpaqueSelection);
+    glstate::setFrontFace(GL_CCW);
+    reflection->finish();
+
+    camera->setMirrored(false);
+    parameters.x = 2.0f;
+    camera->setReflectionParameters(parameters);
   }
 
   void Scene::enqueueRenderable(Renderable *renderable) {
@@ -337,6 +379,7 @@ namespace wren {
     // Cleanup static meshes used for AABBs & bounding spheres draw
     config::cleanup();
     MultisampleTarget::cleanup();
+    FloorReflection::cleanup();
 
     reset();
 

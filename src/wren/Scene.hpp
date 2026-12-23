@@ -110,6 +110,7 @@ namespace wren {
     void renderToViewport(bool culling);
     void updateFogUniformBuffer();
     void updateShadowMap();
+    void renderFloorReflection(bool culling);
 
     static RenderQueueIterator partitionByStencilProgram(RenderQueueIterator first, RenderQueueIterator last);
     static RenderQueueIterator partitionByShadowReceiving(RenderQueueIterator first, RenderQueueIterator last);

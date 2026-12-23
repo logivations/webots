@@ -16,6 +16,7 @@
 
 #include "ContainerUtils.hpp"
 #include "Debug.hpp"
+#include "FloorReflection.hpp"
 #include "GlState.hpp"
 #include "RenderList.hpp"
 #include "ShadowMap.hpp"
@@ -242,6 +243,11 @@ namespace wren {
     const int shadowMapLocation = glGetUniformLocation(mGlName, "shadowMap");
     if (shadowMapLocation >= 0)
       glUniform1i(shadowMapLocation, ShadowMap::cCompareTextureUnit);
+    const int reflectionLocation = glGetUniformLocation(mGlName, "floorReflection");
+    if (reflectionLocation >= 0) {
+      glUniform1i(reflectionLocation, FloorReflection::cColorTextureUnit);
+      glUniform1i(glGetUniformLocation(mGlName, "floorReflectionHeight"), FloorReflection::cHeightTextureUnit);
+    }
     const int shadowDepthLocation = glGetUniformLocation(mGlName, "shadowDepth");
     if (shadowDepthLocation >= 0)
       glUniform1i(shadowDepthLocation, ShadowMap::cDepthTextureUnit);

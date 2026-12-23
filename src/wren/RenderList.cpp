@@ -326,6 +326,11 @@ namespace wren {
       mIsSelected[i] = (mVisibilityFlags[i] & visibilityMask) != 0 && (distances[i] >= -1e-3f || mIsAlwaysInFrustum[i]);
   }
 
+  void RenderList::cullBelow(float height) {
+    for (size_t i = 0; i < mRenderables.size(); ++i)
+      mIsSelected[i] = mIsSelected[i] && mCenters[2][i] + mExtents[2][i] > height;
+  }
+
   void RenderList::select(int drawingOrder, Selection &opaque, Selection *translucent) const {
     opaque.clear();
     if (translucent)

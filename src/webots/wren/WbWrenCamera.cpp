@@ -74,6 +74,7 @@ WbWrenCamera::WbWrenCamera(WrTransform *node, int width, int height, float nearV
   mPostProcessingEffects(),
   mSphericalPostProcessingEffect(NULL),
   mUpdateTextureFormatEffect(NULL),
+  mAreFloorReflectionsEnabled(false),
   mColorNoiseIntensity(0.0f),
   mRangeNoiseIntensity(0.0f),
   mDepthResolution(-1.0f),
@@ -268,6 +269,14 @@ void WbWrenCamera::setRadialLensDistortionCoefficients(const WbVector2 &coeffici
 
 void WbWrenCamera::setTangentialLensDistortionCoefficients(const WbVector2 &coefficients) {
   mLensDistortionTangentialCoeffs = coefficients;
+}
+
+void WbWrenCamera::setFloorReflections(bool enable) {
+  mAreFloorReflectionsEnabled = enable && mType == 'c';
+  for (int i = 0; i < CAMERA_ORIENTATION_COUNT; ++i) {
+    if (mIsCameraActive[i])
+      wr_viewport_enable_floor_reflections(mCameraViewport[i], mAreFloorReflectionsEnabled);
+  }
 }
 
 void WbWrenCamera::setLook(const WbCameraLook &look) {
@@ -855,6 +864,8 @@ void WbWrenCamera::setupCameraPostProcessing(int index) {
   // anti-aliasing
   if (mAntiAliasing && mType == 'c')
     wr_viewport_set_sample_count(mCameraViewport[index], ANTI_ALIASING_SAMPLE_COUNT);
+
+  wr_viewport_enable_floor_reflections(mCameraViewport[index], mAreFloorReflectionsEnabled);
 
   if (!mLook.isNeutral() && mType == 'c')
     mWrenCameraLook[index]->setup(mCameraViewport[index]);
