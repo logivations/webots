@@ -111,6 +111,7 @@ namespace wren {
     virtual ~Renderable() override;
 
     void setupAndRender(const ShaderProgram *program);
+    void updateCastShadows();
     void updateShadowVolumeCaster();
     void computeMostInfluentialLights();
 

@@ -280,7 +280,8 @@ void WbShape::applyMaterialToGeometry() {
         g->setTransparent(false);
       }
     } else if (pbrAppearance() && g->nodeType() != WB_NODE_POINT_SET) {
-      createWrenMaterial(WR_MATERIAL_PBR);
+      if (mWrenMaterial->type != WR_MATERIAL_PBR)  // a new material makes the renderer collect the scene again
+        createWrenMaterial(WR_MATERIAL_PBR);
       if (pbrAppearance()->areWrenObjectsInitialized()) {
         mWrenMaterial = pbrAppearance()->modifyWrenMaterial(mWrenMaterial);
         if (pbrAppearance()->transparency() == 1)

@@ -343,15 +343,21 @@ WrMaterial *WbPbrAppearance::modifyWrenMaterial(WrMaterial *wrenMaterial) {
   wr_material_set_stencil_ambient_emissive_program(wrenMaterial, WbWrenShaders::pbrStencilAmbientEmissiveShader());
   wr_material_set_stencil_diffuse_specular_program(wrenMaterial, WbWrenShaders::pbrStencilDiffuseSpecularShader());
 
-  // apply textures
-  if (baseColorMap())
-    baseColorMap()->modifyWrenMaterial(wrenMaterial, 0, 7);
-
-  if (roughnessMap())
-    roughnessMap()->modifyWrenMaterial(wrenMaterial, 1, 7);
-
-  if (metalnessMap())
-    metalnessMap()->modifyWrenMaterial(wrenMaterial, 2, 7);
+  // apply textures, the material may still have the ones of removed maps
+  WbImageTexture *const maps[] = {baseColorMap(), roughnessMap(), metalnessMap(), normalMap(), occlusionMap(),
+                                  emissiveColorMap()};
+  const int textureIndices[] = {0, 1, 2, 4, 3, 6};
+  const int backgroundTextureIndex = 7;
+  bool hasMap = false;
+  for (int i = 0; i < 6; ++i) {
+    if (maps[i]) {
+      maps[i]->modifyWrenMaterial(wrenMaterial, textureIndices[i], backgroundTextureIndex);
+      hasMap = true;
+    } else
+      wr_material_set_texture(wrenMaterial, NULL, textureIndices[i]);
+  }
+  if (!hasMap)
+    wr_material_set_texture(wrenMaterial, NULL, backgroundTextureIndex);
 
   WbBackground *background = WbBackground::firstInstance();
   float backgroundLuminosity = 1.0;
@@ -375,15 +381,6 @@ WrMaterial *WbPbrAppearance::modifyWrenMaterial(WrMaterial *wrenMaterial) {
     connect(background, &WbBackground::cubemapChanged, this, &WbPbrAppearance::updateCubeMap, Qt::UniqueConnection);
   } else
     wr_material_set_texture_cubemap(wrenMaterial, NULL, 0);
-
-  if (normalMap())
-    normalMap()->modifyWrenMaterial(wrenMaterial, 4, 7);
-
-  if (occlusionMap())
-    occlusionMap()->modifyWrenMaterial(wrenMaterial, 3, 7);
-
-  if (emissiveColorMap())
-    emissiveColorMap()->modifyWrenMaterial(wrenMaterial, 6, 7);
 
   if (textureTransform())
     textureTransform()->modifyWrenMaterial(wrenMaterial);

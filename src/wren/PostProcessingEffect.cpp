@@ -128,6 +128,12 @@ namespace wren {
 
           assert(locationTexture >= 0);
           glUniform1i(locationTexture, mInputTextures[i]->textureUnit());
+        } else {
+          // an input which is not connected (the last one of the bloom effect) reads the first texture
+          const int locationTexture =
+            mProgram->uniformLocation(static_cast<WrGlslLayoutUniform>(WR_GLSL_LAYOUT_UNIFORM_TEXTURE0 + i));
+          if (locationTexture >= 0)
+            glUniform1i(locationTexture, 0);
         }
       }
       if (mClearBeforeDraw) {

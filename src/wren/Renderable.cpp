@@ -53,17 +53,21 @@ namespace wren {
     ++cShadowCasterChangeCount;
     ++cSceneChangeCount;
     setBoundingVolumeDirty();
-    setCastShadows(mIsCastShadowsRequested);
+    updateCastShadows();
   }
 
   void Renderable::setCastShadows(bool castShadows) {
+    if (castShadows == mIsCastShadowsRequested)
+      return;
+
     mIsCastShadowsRequested = castShadows;
     ++cShadowCasterChangeCount;
     ++cSceneChangeCount;
-    if (mMesh && !mMesh->supportShadows())
-      castShadows = false;
+    updateCastShadows();
+  }
 
-    mCastShadows = castShadows;
+  void Renderable::updateCastShadows() {
+    mCastShadows = mIsCastShadowsRequested && (!mMesh || mMesh->supportShadows());
     updateShadowVolumeCaster();
   }
 

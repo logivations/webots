@@ -47,8 +47,7 @@ namespace wren {
         mTextures[index].first->removeMaterialUser(this);
     }
 
-    mTextures[index].first = texture;
-    Node::notifySceneChange();
+    change(mTextures[index].first, texture);
     if (texture)
       texture->addMaterialUser(this);
 
@@ -61,7 +60,7 @@ namespace wren {
     if (mTextureTransform)
       mTextureTransform->removeMaterialUser(this);
     mTextureTransform = transform;
-    Node::notifySceneChange();
+    notifyParametersChanged();
     if (mTextureTransform)
       mTextureTransform->addMaterialUser(this);
   }
