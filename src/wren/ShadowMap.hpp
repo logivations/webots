@@ -37,8 +37,13 @@ namespace wren {
   class ShadowMap {
   public:
     // texture units above the ones used by the materials
+#ifdef __EMSCRIPTEN__
+    static const int cCompareTextureUnit = 30;
+    static const int cDepthTextureUnit = 31;
+#else
     static const int cCompareTextureUnit = 46;
     static const int cDepthTextureUnit = 47;
+#endif
 
     ShadowMap();
     ~ShadowMap();

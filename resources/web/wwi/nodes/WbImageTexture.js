@@ -135,8 +135,8 @@ export default class WbImageTexture extends WbBaseNode {
       _wr_material_set_texture_wrap_t(wrenMaterial, this.#repeatT ? Enum.WR_TEXTURE_WRAP_MODE_REPEAT
         : Enum.WR_TEXTURE_WRAP_MODE_CLAMP_TO_EDGE, this.#wrenTextureIndex);
       _wr_material_set_texture_anisotropy(wrenMaterial, 1 << (this.#usedFiltering - 1), this.#wrenTextureIndex);
-      _wr_material_set_texture_enable_interpolation(wrenMaterial, this.#usedFiltering, this.#wrenTextureIndex);
-      _wr_material_set_texture_enable_mip_maps(wrenMaterial, this.#usedFiltering, this.#wrenTextureIndex);
+      _wr_material_set_texture_enable_interpolation(wrenMaterial, this.#usedFiltering > 0, this.#wrenTextureIndex);
+      _wr_material_set_texture_enable_mip_maps(wrenMaterial, this.#usedFiltering > 0, this.#wrenTextureIndex);
     }
 
     _wr_material_set_texture(wrenMaterial, null, backgroundTextureIndex);

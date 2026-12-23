@@ -39,7 +39,11 @@
 namespace wren {
 
   static const float cTexelSize = 0.02f;                // m, coarser if the covered area needs it
-  static const int cMaxTextureSize = 8192;              // texels
+#ifdef __EMSCRIPTEN__
+  static const int cMaxTextureSize = 4096;  // texels, for the graphics card of a notebook
+#else
+  static const int cMaxTextureSize = 8192;  // texels
+#endif
   static const double cMaxTexelCount = 32.0 * 1048576;  // per layer
   static const float cGridSize = 4.0f;                  // m, the covered area grows and shrinks in these steps
   static const unsigned long cRestUpdateCount = 2000;   // a caster is at rest after this many updates without moving
@@ -50,12 +54,8 @@ namespace wren {
   }
 
   bool ShadowMap::isEnabled() {
-#ifdef __EMSCRIPTEN__
-    return false;
-#else
     static const bool enabled = environmentValue("WEBOTS_SHADOW_MAP", 1.0f) != 0.0f;
     return enabled;
-#endif
   }
 
   ShadowMap::ShadowMap() :
@@ -88,14 +88,6 @@ namespace wren {
       cleanup();
   }
 
-#ifdef __EMSCRIPTEN__
-  void ShadowMap::cleanup() {
-  }
-
-  bool ShadowMap::update(const DirectionalLight *, const std::vector<Renderable *> &) {
-    return false;
-  }
-#else
   void ShadowMap::cleanup() {
     if (mGlNameTexture) {
       for (unsigned int frameBuffer : mGlNameFrameBuffers)
@@ -120,11 +112,16 @@ namespace wren {
       return true;
 
     // a depth-only program without fragment outputs
-    static const char *vertexSource = "#version 330 core\n"
+#ifdef __EMSCRIPTEN__
+#define GLSL_VERSION "#version 300 es\n"
+#else
+#define GLSL_VERSION "#version 330 core\n"
+#endif
+    static const char *vertexSource = GLSL_VERSION
                                       "layout(location = 0) in vec3 vCoord;\n"
                                       "uniform mat4 transform;\n"
                                       "void main() { gl_Position = transform * vec4(vCoord, 1.0); }\n";
-    static const char *fragmentSource = "#version 330 core\n"
+    static const char *fragmentSource = GLSL_VERSION
                                         "void main() {}\n";
     const unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertexShader, 1, &vertexSource, NULL);
@@ -192,7 +189,8 @@ namespace wren {
     for (int i = 0; i < 2; ++i) {
       glstate::bindFrameBuffer(mGlNameFrameBuffers[i]);
       glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, mGlNameTexture, 0, i);
-      glDrawBuffer(GL_NONE);
+      const unsigned int drawBuffer = GL_NONE;
+      glDrawBuffers(1, &drawBuffer);
       glReadBuffer(GL_NONE);
       isComplete = isComplete && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     }
@@ -247,10 +245,12 @@ namespace wren {
     mWorldToTexture = lightToTexture * glm::mat4(mWorldToLight);
     glm::mat4 textureToClip(2.0f);
     textureToClip[3] = glm::vec4(-1.0f, -1.0f, -1.0f, 1.0f);
+#ifndef __EMSCRIPTEN__
     if (GLAD_GL_ARB_clip_control) {  // the clip space depth is [0, 1] then, see glstate::init
       textureToClip[2][2] = 1.0f;
       textureToClip[3][2] = 0.0f;
     }
+#endif
     mWorldToClip = textureToClip * mWorldToTexture;
     return true;
   }
@@ -379,7 +379,6 @@ namespace wren {
       renderLayer(1, casters, true);
     return true;
   }
-#endif
 
   void ShadowMap::enable(int lightIndex, const glm::mat4 &view) {
     // apparent size of the light: width of the soft edge per distance to the caster

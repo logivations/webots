@@ -8,6 +8,9 @@ import WbDevice from './nodes/WbDevice.js';
 import WbVector3 from './nodes/utils/WbVector3.js';
 import {WbNodeType} from './nodes/wb_node_type.js';
 
+// All the files of the viewer come from where this one does
+const WWI = new URL('./', import.meta.url).href;
+
 /* The following member variables can be set by the application:
 
 webotsView.showIde               // defines whether the IDE button should be displayed.
@@ -42,13 +45,13 @@ export default class WebotsView extends HTMLElement {
     this.#initialCallbackDone = true;
 
     this.toolbarCss = document.createElement('link');
-    this.toolbarCss.href = 'https://cyberbotics.com/wwi/R2027a/css/toolbar.css';
+    this.toolbarCss.href = WWI + 'css/toolbar.css';
     this.toolbarCss.type = 'text/css';
     this.toolbarCss.rel = 'stylesheet';
     document.head.appendChild(this.toolbarCss);
 
     this.progressCss = document.createElement('link');
-    this.progressCss.href = 'https://cyberbotics.com/wwi/R2027a/css/progress.css';
+    this.progressCss.href = WWI + 'css/progress.css';
     this.progressCss.type = 'text/css';
     this.progressCss.rel = 'stylesheet';
     document.head.appendChild(this.progressCss);
@@ -59,7 +62,7 @@ export default class WebotsView extends HTMLElement {
 
         // if it's a data file, use a custom dir
         if (path.endsWith('.data'))
-          return 'https://cyberbotics.com/wwi/R2027a/' + path;
+          return '${WWI}' + path;
 
         // otherwise, use the default, the prefix (JS file's dir) + the path
         return prefix + path;
@@ -100,13 +103,13 @@ export default class WebotsView extends HTMLElement {
       });
     };
 
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/dependencies/ansi_up.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/dependencies/assimpjs.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/dependencies/glm-js.min.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/dependencies/quaternion.min.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/dependencies/libtess.min.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/enum.js'));
-    promises.push(this.#loadScript('https://cyberbotics.com/wwi/R2027a/wrenjs.js'));
+    promises.push(this.#loadScript(WWI + 'dependencies/ansi_up.js'));
+    promises.push(this.#loadScript(WWI + 'dependencies/assimpjs.js'));
+    promises.push(this.#loadScript(WWI + 'dependencies/glm-js.min.js'));
+    promises.push(this.#loadScript(WWI + 'dependencies/quaternion.min.js'));
+    promises.push(this.#loadScript(WWI + 'dependencies/libtess.min.js'));
+    promises.push(this.#loadScript(WWI + 'enum.js'));
+    promises.push(this.#loadScript(WWI + 'wrenjs.js'));
   }
 
   #closeWhenDOMElementRemoved() {
