@@ -1874,6 +1874,9 @@ namespace wren {
 
     // indices
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, mIndices.size() * sizeof(unsigned int), &mIndices[0], GL_STATIC_DRAW);
+#ifdef __EMSCRIPTEN__
+    mCacheData->mIndices = mIndices;  // the preparation of the shadow volumes changes them below
+#endif
 
     // normals (optional)
     if (mNormals.size()) {

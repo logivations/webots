@@ -109,7 +109,10 @@ namespace wren {
     unsigned int shaderGlName = glCreateShader(type);
 
 #ifdef __EMSCRIPTEN__
-    shaderCode.replace(0, 17, "#version 300 es");
+    // these types have no default precision or a low one
+    shaderCode.replace(0, 17,
+                       "#version 300 es\nprecision highp int; precision highp sampler2D; precision highp sampler2DArray; "
+                       "precision highp sampler2DArrayShadow;");
 #endif
 
     const char *cString = shaderCode.c_str();
@@ -239,6 +242,9 @@ namespace wren {
     }
 
     // the shadow map stays bound to its own texture units
+    const unsigned int shadowMapBlock = glGetUniformBlockIndex(mGlName, "ShadowMap");
+    if (shadowMapBlock != GL_INVALID_INDEX)
+      glUniformBlockBinding(mGlName, shadowMapBlock, WR_GLSL_LAYOUT_UNIFORM_BUFFER_SHADOW_MAP);
     const int shadowMapLocation = glGetUniformLocation(mGlName, "shadowMap");
     if (shadowMapLocation >= 0)
       glUniform1i(shadowMapLocation, ShadowMap::cCompareTextureUnit);

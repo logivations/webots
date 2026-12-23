@@ -11,7 +11,6 @@ import WbWorld from './WbWorld.js';
 import WbWrenHdr from '../wren/WbWrenHdr.js';
 import WbWrenGtao from '../wren/WbWrenGtao.js';
 import WbWrenBloom from '../wren/WbWrenBloom.js';
-import WbWrenSmaa from '../wren/WbWrenSmaa.js';
 import {webots} from '../webots.js';
 import {WbNodeType} from './wb_node_type.js';
 
@@ -33,7 +32,6 @@ export default class WbViewpoint extends WbBaseNode {
   #wrenCamera;
   #wrenGtao;
   #wrenHdr;
-  #wrenSmaa;
   #wrenViewport;
   constructor(id, fieldOfView, orientation, position, exposure, bloomThreshold, near, far, followSmoothness, follow,
     ambientOcclusionRadius) {
@@ -64,7 +62,6 @@ export default class WbViewpoint extends WbBaseNode {
     this.#wrenHdr = new WbWrenHdr();
     this.#wrenGtao = new WbWrenGtao();
     this.#wrenBloom = new WbWrenBloom();
-    this.#wrenSmaa = new WbWrenSmaa();
   }
 
   get nodeType() {
@@ -100,7 +97,6 @@ export default class WbViewpoint extends WbBaseNode {
   }
 
   delete() {
-    this.#wrenSmaa?.delete();
     this.#wrenHdr?.delete();
     this.#wrenGtao?.delete();
     this.#wrenBloom?.delete();
@@ -321,12 +317,7 @@ export default class WbViewpoint extends WbBaseNode {
     if (!this.wrenObjectsCreatedCalled)
       return;
 
-    if (this.#wrenSmaa) {
-      if (disableAntiAliasing)
-        this.#wrenSmaa.detachFromViewport();
-      else
-        this.#wrenSmaa.setup(this.#wrenViewport);
-    }
+    _wr_viewport_set_sample_count(this.#wrenViewport, disableAntiAliasing ? 0 : 4);
 
     if (this.#wrenHdr) {
       this.#wrenHdr.setup(this.#wrenViewport);

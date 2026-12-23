@@ -3,12 +3,14 @@ import Parser, {
   convertStringToVec2
 } from './Parser.js';
 import { webots } from './webots.js';
+import PoseSmoother from './PoseSmoother.js';
 import WrenRenderer from './WrenRenderer.js';
 
 import WbAbstractCamera from './nodes/WbAbstractCamera.js';
 import WbLight from './nodes/WbLight.js';
 import WbPose from './nodes/WbPose.js';
 import WbWorld from './nodes/WbWorld.js';
+import { reduceQuality } from './nodes/wb_preferences.js';
 
 import WbVector2 from './nodes/utils/WbVector2.js';
 import WbVector3 from './nodes/utils/WbVector3.js';
@@ -17,7 +19,10 @@ import { findUpperShape } from './nodes/utils/node_utilities.js';
 import { WbNodeType } from './nodes/wb_node_type.js';
 
 export default class W3dScene {
-  #nextRenderingTime;
+  #lastRenderingTime;
+  #poseSmoother = new PoseSmoother();
+  #renderingRequest;
+  #slowness = 0;
   #renderingTimeout;
   constructor(domElement) {
     this.domElement = domElement;
@@ -34,32 +39,43 @@ export default class W3dScene {
     this.destroyWorld();
   }
 
+  // Draws with the next picture of the screen, however often it is called until then
   render(toRemoveGtaoArtifact) {
-    // Set maximum rendering frequency.
-    // To avoid slowing down the simulation rendering the scene too often, the last rendering time is checked
-    // and the rendering is performed only at a given maximum frequency.
-    // To be sure that no rendering request is lost, a timeout is set.
-    const renderingMinTimeStep = 40; // Rendering maximum frequency: every 40 ms.
-    const currentTime = (new Date()).getTime();
-    if (this.#nextRenderingTime && this.#nextRenderingTime > currentTime) {
-      if (!this.#renderingTimeout)
-        this.#renderingTimeout = setTimeout(() => this.render(toRemoveGtaoArtifact), this.#nextRenderingTime - currentTime);
-      return;
-    }
-
-    this.renderer.render();
-
-    this.#nextRenderingTime = (new Date()).getTime() + renderingMinTimeStep;
-    clearTimeout(this.#renderingTimeout);
-    this.#renderingTimeout = null;
-
-    if (toRemoveGtaoArtifact)
-      --this.remainingRenderings;
-    else
+    if (!toRemoveGtaoArtifact)
       this.remainingRenderings = 10;
+    if (this.#renderingRequest)
+      return;
 
-    if (this.remainingRenderings > 0)
-      setTimeout(() => this.render(true), 80);
+    this.#renderingRequest = requestAnimationFrame((time) => {
+      this.#renderingRequest = undefined;
+      this.#poseSmoother.update();
+      this.renderer.render();
+      this.#adaptQuality(time);
+
+      clearTimeout(this.#renderingTimeout);
+      if (this.#poseSmoother.isMoving) {
+        this.render();
+        return;
+      }
+      --this.remainingRenderings;
+      if (this.remainingRenderings > 0)
+        this.#renderingTimeout = setTimeout(() => this.render(true), 80);
+    });
+  }
+
+  // Leaves out one effect after the other if the graphics card needs more than 50 ms for a picture
+  #adaptQuality(time) {
+    const duration = time - this.#lastRenderingTime;
+    this.#lastRenderingTime = time;
+    if (!(duration < 5000) || !this.#poseSmoother.isMoving) // a pause: only pictures right after each other count
+      return;
+    // about two seconds of slow pictures, a single long one is not enough
+    this.#slowness = duration > 50 ? this.#slowness + Math.min(duration / 50, 15) : Math.max(0, this.#slowness - 1);
+    if (this.#slowness < 40)
+      return;
+    this.#slowness = 0;
+    if (reduceQuality())
+      WbWorld.instance?.viewpoint.updatePostProcessingEffects();
   }
 
   renderMinimal() {
@@ -102,8 +118,11 @@ export default class W3dScene {
       WbWorld.instance = undefined;
     }
 
+    this.#poseSmoother.clear();
     this.renderMinimal();
     clearTimeout(this.#renderingTimeout);
+    cancelAnimationFrame(this.#renderingRequest);
+    this.#renderingRequest = undefined;
   }
 
   #deleteObject(id) {
@@ -204,8 +223,11 @@ export default class W3dScene {
       const nodeType = object.nodeType;
 
       if (key === 'translation') {
-        if (object instanceof WbPose)
-          object.translation = convertStringToVec3(update[key]);
+        if (object instanceof WbPose) {
+          const translation = convertStringToVec3(update[key]);
+          if (!this.#poseSmoother.add(object, 'translation', translation))
+            object.translation = translation;
+        }
         else if (nodeType === WbNodeType.WB_NODE_TEXTURE_TRANSFORM)
           object.translation = convertStringToVec2(update[key]);
       } else if (key === 'rotation') {
@@ -215,7 +237,7 @@ export default class W3dScene {
           const quaternion = convertStringToQuaternion(update[key]);
           if (nodeType === WbNodeType.WB_NODE_TRACK_WHEEL)
             object.updateRotation(quaternion);
-          else
+          else if (!(object instanceof WbPose) || !this.#poseSmoother.add(object, 'rotation', quaternion))
             object.rotation = quaternion;
         }
       } else if (key === 'scale') {
@@ -485,6 +507,7 @@ export default class W3dScene {
           document.getElementById('webots-clock').innerHTML = webots.parseMillisecondsIntoReadableTime(frame.time);
 
         if (frame.hasOwnProperty('updates')) {
+          this.#poseSmoother.startUpdate();
           for (let i = 0; i < frame.updates.length; i++)
             this.applyUpdate(frame.updates[i]);
           WbWorld.instance.tracks.forEach(track => {

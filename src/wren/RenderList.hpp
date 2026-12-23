@@ -42,11 +42,17 @@ namespace wren {
   // The static meshes share one vertex and one index buffer, the transforms of the objects and the parameters of the PBR
   // materials are in buffers on the GPU. A viewport only writes the indices of the objects it sees and one command per
   // different mesh, and all the objects with the same shader program and textures are drawn by a single OpenGL call.
+  // WebGL has neither buffer textures nor indirect commands: there, the data is in textures and each command is a call.
   class RenderList {
   public:
     // these texture units are not used by the materials, see also ShadowMap
+#ifdef __EMSCRIPTEN__  // WebGL only guarantees 32 units
+    static const int cMaterialTextureUnit = 28;
+    static const int cTransformTextureUnit = 29;
+#else
     static const int cMaterialTextureUnit = 44;
     static const int cTransformTextureUnit = 45;
+#endif
 
     struct Item {
       Renderable *mRenderable;
@@ -208,6 +214,7 @@ namespace wren {
     unsigned int mGlNameVertexArray;
     unsigned int mGlNameBuffers[BUFFER_COUNT];
     unsigned int mGlNameTextures[2];
+    int mTextureRowCounts[2];  // only for WebGL
     size_t mVertexCount;  // in the shared buffers, and what they have room for
     size_t mVertexCapacity;
     size_t mIndexCount;

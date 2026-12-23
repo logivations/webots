@@ -64,6 +64,7 @@ layout(std140) uniform Lights {
 }
 lights;
 
+#ifndef GL_ES
 // Material parameters for this renderable
 layout(std140) uniform PbrMaterial {
   vec4 baseColorAndTransparency;
@@ -76,6 +77,7 @@ layout(std140) uniform PbrMaterial {
   vec4 cubeTextureFlags;
 }
 uniformMaterial;
+#endif
 
 struct Material {
   vec4 baseColorAndTransparency;
@@ -89,7 +91,9 @@ struct Material {
 }
 material;  // set at the beginning of main
 
-#ifndef GL_ES
+#ifdef GL_ES
+flat in vec4 materialParameters[8];  // read by the vertex shader
+#else
 // Material buffer of the RenderList, used instead of the uniforms if the index is not 0xFFFFFFFF
 uniform samplerBuffer materials;
 flat in uint materialIndex;  // the highest bit reverses the normals
@@ -97,7 +101,11 @@ flat in uint materialIndex;  // the highest bit reverses the normals
 
 // Returns whether the normals are reversed
 bool loadMaterial() {
-#ifndef GL_ES
+#ifdef GL_ES
+  material =
+    Material(materialParameters[0], materialParameters[1], materialParameters[2], materialParameters[3], materialParameters[4],
+             materialParameters[5], materialParameters[6], materialParameters[7]);
+#else
   if (materialIndex != 0xFFFFFFFFu) {
     int i = 12 * int(materialIndex & 0x7FFFFFFFu);
     material = Material(texelFetch(materials, i), texelFetch(materials, i + 1), texelFetch(materials, i + 2),
@@ -105,12 +113,12 @@ bool loadMaterial() {
                         texelFetch(materials, i + 6), texelFetch(materials, i + 7));
     return (materialIndex & 0x80000000u) != 0u;
   }
-#endif
   material = Material(uniformMaterial.baseColorAndTransparency, uniformMaterial.roughnessMetalnessNormalMapFactorOcclusion,
                       uniformMaterial.backgroundColorAndIblStrength, uniformMaterial.emissiveColorAndIntensity,
                       uniformMaterial.baseColorRoughnessMetalnessOcclusionMapFlags,
                       uniformMaterial.normalBrdfEmissiveBackgroundFlags, uniformMaterial.penFlags,
                       uniformMaterial.cubeTextureFlags);
+#endif
   return reverseNormals;
 }
 

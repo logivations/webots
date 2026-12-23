@@ -26,7 +26,12 @@
 #include "TextureTransform.hpp"
 #include "Transform.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <GL/gl.h>
+#include <GLES3/gl3.h>
+#else
 #include <glad/glad.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -43,6 +48,9 @@ namespace wren {
   static const unsigned int cReversedNormalsBit = 0x80000000;
   static const size_t cMaterialSize = 48;            // floats of a material: 8 vectors and the 4x4 texture transform
   static const size_t cTextureTransformOffset = 32;  // floats
+#ifdef __EMSCRIPTEN__
+  static const int cDataTextureWidth = 1536;  // vectors, as in the shaders: a multiple of the size of a transform and a material
+#endif
 
   RenderList::RenderList() :
     mChangeCount(0),
@@ -53,6 +61,7 @@ namespace wren {
     mGlNameVertexArray(0),
     mGlNameBuffers(),
     mGlNameTextures(),
+    mTextureRowCounts(),
     mVertexCount(0),
     mVertexCapacity(0),
     mIndexCount(0),
@@ -362,12 +371,19 @@ namespace wren {
     glGenBuffers(BUFFER_COUNT, mGlNameBuffers);
     glGenTextures(2, mGlNameTextures);
     for (int i = 0; i < 2; ++i) {
+#ifdef __EMSCRIPTEN__
+      glstate::activateTextureUnit(i == 0 ? cTransformTextureUnit : cMaterialTextureUnit);
+      glBindTexture(GL_TEXTURE_2D, mGlNameTextures[i]);  // stays bound
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+#else
       const unsigned int buffer = mGlNameBuffers[i == 0 ? BUFFER_TRANSFORMS : BUFFER_MATERIALS];
       glBindBuffer(GL_TEXTURE_BUFFER, buffer);
       glBufferData(GL_TEXTURE_BUFFER, 64, NULL, GL_STREAM_DRAW);
       glstate::activateTextureUnit(i == 0 ? cTransformTextureUnit : cMaterialTextureUnit);
       glBindTexture(GL_TEXTURE_BUFFER, mGlNameTextures[i]);  // stays bound
       glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, buffer);
+#endif
     }
 
     glGenVertexArrays(1, &mGlNameVertexArray);
@@ -390,11 +406,13 @@ namespace wren {
   // Adds the meshes of the objects which are not in the shared buffers yet
   void RenderList::updateMeshPool() {
     std::fill(mObjectMeshes.begin(), mObjectMeshes.end(), static_cast<const PooledMesh *>(NULL));
+#ifndef __EMSCRIPTEN__
     int maxTexelCount = 0;
     glGetIntegerv(GL_MAX_TEXTURE_BUFFER_SIZE, &maxTexelCount);
     if (!GLAD_GL_ARB_multi_draw_indirect || !GLAD_GL_ARB_base_instance ||
         2 * cMaterialSize / 4 * mRenderables.size() > static_cast<size_t>(maxTexelCount))
       return;
+#endif
 
     std::vector<const cache::MeshData *> meshes(mRenderables.size(), NULL);
     std::vector<const cache::MeshData *> newMeshes;
@@ -447,6 +465,15 @@ namespace wren {
         const size_t offset = elementSize * (i == BUFFER_INDICES ? pooledMesh.mFirstIndex : pooledMesh.mBaseVertex);
         const size_t size = elementSize * (i == BUFFER_INDICES ? mesh->mIndexCount : mesh->mVertexCount);
         glBindBuffer(GL_COPY_WRITE_BUFFER, mGlNameBuffers[i]);
+#ifdef __EMSCRIPTEN__
+        if (i == BUFFER_INDICES) {  // the draw calls have no base vertex
+          std::vector<unsigned int> indices(mesh->mIndices);
+          for (unsigned int &index : indices)
+            index += pooledMesh.mBaseVertex;
+          glBufferSubData(GL_COPY_WRITE_BUFFER, offset, size, indices.data());
+          continue;
+        }
+#endif
         if (sources[i]) {
           glBindBuffer(GL_COPY_READ_BUFFER, sources[i]);
           glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, offset, size);
@@ -463,6 +490,48 @@ namespace wren {
     }
   }
 
+#ifdef __EMSCRIPTEN__
+  static void uploadDataTexture(int textureUnit, const float *data, size_t vectorCount, int &rowCount) {
+    glstate::activateTextureUnit(textureUnit);
+    const int fullRowCount = vectorCount / cDataTextureWidth;
+    const int remainder = vectorCount % cDataTextureWidth;
+    if (fullRowCount + 1 > rowCount) {
+      rowCount = 2 * (fullRowCount + 1);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, cDataTextureWidth, rowCount, 0, GL_RGBA, GL_FLOAT, NULL);
+    }
+    if (fullRowCount)
+      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cDataTextureWidth, fullRowCount, GL_RGBA, GL_FLOAT, data);
+    if (remainder)
+      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, fullRowCount, remainder, 1, GL_RGBA, GL_FLOAT,
+                      data + 4 * static_cast<size_t>(cDataTextureWidth) * fullRowCount);
+  }
+
+  void RenderList::uploadObjectData() {
+    if (mAreTransformsOutdated && !mTransforms.empty()) {
+      uploadDataTexture(cTransformTextureUnit, glm::value_ptr(mTransforms[0]), 4 * mTransforms.size(), mTextureRowCounts[0]);
+      mAreTransformsOutdated = false;
+    }
+    if (mAreMaterialsOutdated && !mMaterialData.empty()) {
+      uploadDataTexture(cMaterialTextureUnit, mMaterialData.data(), mMaterialData.size() / 4, mTextureRowCounts[1]);
+      mAreMaterialsOutdated = false;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, mGlNameBuffers[BUFFER_INSTANCES]);
+    glBufferData(GL_ARRAY_BUFFER, mInstances.size() * sizeof(Instance), mInstances.data(), GL_STREAM_DRAW);
+  }
+
+  void RenderList::drawPooled(size_t firstCommand, size_t commandCount) const {
+    glstate::bindVertexArrayObject(mGlNameVertexArray);
+    glstate::bindElementArrayBuffer(mGlNameBuffers[BUFFER_INDICES]);
+    glBindBuffer(GL_ARRAY_BUFFER, mGlNameBuffers[BUFFER_INSTANCES]);
+    for (size_t i = firstCommand; i < firstCommand + commandCount; ++i) {
+      const DrawCommand &command = mCommands[i];
+      glVertexAttribIPointer(GlslLayout::gLocationInstance, 2, GL_UNSIGNED_INT, sizeof(Instance),
+                             reinterpret_cast<void *>(command.mBaseInstance * sizeof(Instance)));
+      glDrawElementsInstanced(GL_TRIANGLES, command.mIndexCount, GL_UNSIGNED_INT,
+                              reinterpret_cast<void *>(command.mFirstIndex * sizeof(unsigned int)), command.mInstanceCount);
+    }
+  }
+#else
   // The buffers get a new storage each time because the GPU may still draw with the previous content
   void RenderList::uploadObjectData() {
     if (mAreTransformsOutdated && !mTransforms.empty()) {
@@ -487,6 +556,7 @@ namespace wren {
     glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, reinterpret_cast<void *>(firstCommand * sizeof(DrawCommand)),
                                 commandCount, 0);
   }
+#endif
 
   bool RenderList::prepareDepthProgram() {
     if (mGlNameDepthProgram)
@@ -494,7 +564,15 @@ namespace wren {
 
     // The position has to be exactly the one of the shaders drawing the materials (pbr.vert, phong.vert)
     static const char *vertexSource =
+#ifdef __EMSCRIPTEN__
+      "#version 300 es\n"
+      "precision highp sampler2D;\n"
+      "#define samplerBuffer sampler2D\n"
+      "#define fetchVector(vectors, i) texelFetch(vectors, ivec2((i) % 1536, (i) / 1536), 0)\n"
+#else
       "#version 330 core\n"
+      "#define fetchVector(vectors, i) texelFetch(vectors, i)\n"
+#endif
       "layout(location = 0) in vec3 vCoord;\n"
       "layout(location = 5) in uvec2 instance;\n"
       "uniform samplerBuffer transforms;\n"
@@ -502,13 +580,17 @@ namespace wren {
       "invariant gl_Position;\n"
       "void main() {\n"
       "  int i = 4 * int(instance.x);\n"
-      "  mat4 transform = mat4(texelFetch(transforms, i), texelFetch(transforms, i + 1), texelFetch(transforms, i + 2),\n"
-      "                        texelFetch(transforms, i + 3));\n"
+      "  mat4 transform = mat4(fetchVector(transforms, i), fetchVector(transforms, i + 1), fetchVector(transforms, i + 2),\n"
+      "                        fetchVector(transforms, i + 3));\n"
       "  mat4 modelView = cameraTransforms.view * transform;\n"
       "  vec4 vCoordTransformed = modelView * vec4(vCoord, 1.0);\n"
       "  gl_Position = cameraTransforms.infiniteProjection * vCoordTransformed;\n"
       "}\n";
+#ifdef __EMSCRIPTEN__
+    static const char *fragmentSource = "#version 300 es\nvoid main() {}\n";
+#else
     static const char *fragmentSource = "#version 330 core\nvoid main() {}\n";
+#endif
     const unsigned int program = glCreateProgram();
     for (int i = 0; i < 2; ++i) {
       const unsigned int shader = glCreateShader(i == 0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);

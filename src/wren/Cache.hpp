@@ -82,6 +82,9 @@ namespace wren {
 
       std::vector<Mesh::Triangle> mTriangles;
       std::vector<Mesh::Edge> mEdges;
+#ifdef __EMSCRIPTEN__
+      std::vector<unsigned int> mIndices;  // the RenderList needs them, they can't be read back from the GPU
+#endif
 
       // bounding volumes for unit mesh
       primitive::Sphere mBoundingSphere;
